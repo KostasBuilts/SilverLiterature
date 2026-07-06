@@ -1,6 +1,6 @@
 # SilverLiterature
 
-> A literature distribution management system designed for Jehovah's Witnesses publication assistants.
+> A literature distribution management system designed for publication assistants.
 
 SilverLiterature is **not** a general inventory system. It is designed around the actual workflow of a congregation's literature counter.
 
