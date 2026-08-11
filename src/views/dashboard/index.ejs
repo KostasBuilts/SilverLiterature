@@ -1,0 +1,32 @@
+<%- include('../partials/header') %>
+
+<div class="page">
+  <h1 class="page__title">Dashboard</h1>
+  <p class="page__subtitle">Signed in as <%= currentUser.fullName %> (<%= currentUser.roleName %>)</p>
+
+  <div class="alert alert--info">
+    <strong>Foundation running.</strong> Sign-in, sessions, and the database
+    connection are working. The worklist below is not built yet — the next step
+    is households, publications and standing orders, which the
+    &ldquo;needs a package&rdquo; calculation depends on.
+  </div>
+
+  <div class="card-grid">
+    <section class="card card--placeholder">
+      <h2 class="card__title">Households needing a package</h2>
+      <p class="card__body">Requires standing orders and the next-issue calculation.</p>
+    </section>
+
+    <section class="card card--placeholder">
+      <h2 class="card__title">Low stock</h2>
+      <p class="card__body">Requires the inventory ledger.</p>
+    </section>
+
+    <section class="card card--placeholder">
+      <h2 class="card__title">Packages awaiting delivery</h2>
+      <p class="card__body">Requires the package lifecycle.</p>
+    </section>
+  </div>
+</div>
+
+<%- include('../partials/footer') %>

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Map every security requirement in the project specification to a concrete library, pattern, or code convention. Security is mandatory, not aspirational — this document is the checklist against which every PR touching authentication, input handling, or data access is reviewed (see also [Junior_Engineer/07_Security_Checklist.md](Junior_Engineer/07_Security_Checklist.md)).
+Map every security requirement in the project specification to a concrete library, pattern, or code convention. Security is mandatory, not aspirational — this document is the checklist against which every PR touching authentication, input handling, or data access is reviewed (see also [Main Developer/07_Security_Checklist.md](Main%20Developer/07_Security_Checklist.md)).
 
 ## Scope
 
@@ -57,7 +57,7 @@ Primary threats considered: external attackers probing a publicly reachable web 
 
 - Dependencies are kept current; `npm audit` is run as part of CI (see [10_Deployment.md](10_Deployment.md)) and flagged findings are triaged before merge.
 - Secrets are never logged — `winston` log formatting explicitly redacts known secret-shaped fields (password, token, session ID) if they ever appear in a logged object.
-- Every PR touching auth, input handling, or a new route runs through [Junior_Engineer/07_Security_Checklist.md](Junior_Engineer/07_Security_Checklist.md) before review.
+- Every PR touching auth, input handling, or a new route runs through [Main Developer/07_Security_Checklist.md](Main%20Developer/07_Security_Checklist.md) before review.
 
 ## Acceptance Criteria
 

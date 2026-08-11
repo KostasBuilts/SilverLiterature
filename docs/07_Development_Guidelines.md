@@ -6,7 +6,7 @@ Define the coding standards and module boundaries that keep SilverLiterature mai
 
 ## Scope
 
-Backend and shared conventions. Frontend-specific (EJS/vanilla JS) conventions are in [Junior_Engineer/06_Frontend_Implementation.md](Junior_Engineer/06_Frontend_Implementation.md); this document covers the conventions that apply everywhere.
+Backend and shared conventions. Frontend-specific (EJS/vanilla JS) conventions are in [Main Developer/06_Frontend_Implementation.md](Main%20Developer/06_Frontend_Implementation.md); this document covers the conventions that apply everywhere.
 
 ## Layering Rules (restated from 01_System_Architecture.md, enforced here as a standard)
 

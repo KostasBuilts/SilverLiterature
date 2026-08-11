@@ -66,8 +66,8 @@ package_cancelled inventory transaction rather than deleting rows.
 Every PR description should answer:
 
 - **What** changed and **why** (link to the relevant section of `docs/` if it implements a documented design).
-- Which parts of [Junior_Engineer/07_Security_Checklist.md](Junior_Engineer/07_Security_Checklist.md) apply and were checked.
-- Which parts of [Junior_Engineer/08_Definition_of_Done.md](Junior_Engineer/08_Definition_of_Done.md) are satisfied (tests, docs updated, migration included if schema changed).
+- Which parts of [Main Developer/07_Security_Checklist.md](Main%20Developer/07_Security_Checklist.md) apply and were checked.
+- Which parts of [Main Developer/08_Definition_of_Done.md](Main%20Developer/08_Definition_of_Done.md) are satisfied (tests, docs updated, migration included if schema changed).
 - Manual testing performed (see [09_Testing.md](09_Testing.md) manual checklist), for UI-affecting changes.
 
 ## Review Standards
