@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+
+<div class="page page--narrow">
+  <div class="card">
+    <h1 class="page__title"><%= title %></h1>
+    <p class="error__message"><%= message %></p>
+
+    <p class="error__reference">
+      Reference: <code><%= reference %></code>
+      <span class="error__hint">Quote this if you report the problem.</span>
+    </p>
+
+    <% if (stack) { %>
+    <%# Development only — errorHandler.js passes null for this in production. %>
+    <pre class="error__stack"><%= stack %></pre>
+    <% } %>
+
+    <a class="button button--primary" href="/dashboard">Back to dashboard</a>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

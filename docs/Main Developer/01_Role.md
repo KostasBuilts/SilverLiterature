@@ -4,7 +4,7 @@
 
 Set expectations for what the main developer owns on this project versus what always requires senior review, so you can move quickly on the parts that are yours and know when to stop and ask.
 
-> **A note before you start**: this whole `Junior_Engineer/` document set assumes you're comfortable with general programming (variables, functions, loops, conditionals) but have never worked with a backend web framework (like Express) or a SQL database before. Every time a new term from those worlds shows up for the first time, it's explained inline in a callout like this one. Once a term has been explained once in a document, it's used freely afterward.
+> **A note before you start**: this whole `Main Developer/` document set assumes you're comfortable with general programming (variables, functions, loops, conditionals) but have never worked with a backend web framework (like Express) or a SQL database before. Every time a new term from those worlds shows up for the first time, it's explained inline in a callout like this one. Once a term has been explained once in a document, it's used freely afterward.
 
 ## A Few Terms Used Throughout This Document
 

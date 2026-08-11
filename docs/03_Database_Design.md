@@ -451,7 +451,7 @@ CREATE TABLE schema_migrations (
 
 ## Migration Strategy
 
-Migrations are plain, numbered `.sql` files in `src/db/migrations/`, named `NNN_description.sql` (e.g., `001_create_congregations.sql`). A ~100-line runner (`src/db/migrate.js`) applies any files whose version isn't yet present in `schema_migrations`, in ascending numeric order, each inside its own transaction. There is no down-migration convention — corrections to an already-applied migration are made via a new forward migration, matching the same "never rewrite history" philosophy used for the transactional tables. See [10_Deployment.md](10_Deployment.md) for how migrations are run in each environment, and [Junior_Engineer/05_Database_Implementation.md](Junior_Engineer/05_Database_Implementation.md) for how to author one.
+Migrations are plain, numbered `.sql` files in `src/db/migrations/`, named `NNN_description.sql` (e.g., `001_create_congregations.sql`). A ~100-line runner (`src/db/migrate.js`) applies any files whose version isn't yet present in `schema_migrations`, in ascending numeric order, each inside its own transaction. There is no down-migration convention — corrections to an already-applied migration are made via a new forward migration, matching the same "never rewrite history" philosophy used for the transactional tables. See [10_Deployment.md](10_Deployment.md) for how migrations are run in each environment, and [Main Developer/05_Database_Implementation.md](Main%20Developer/05_Database_Implementation.md) for how to author one.
 
 ## Design Decision: Multi-Congregation Readiness Now, Not Later
 

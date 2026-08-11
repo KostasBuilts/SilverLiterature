@@ -1,0 +1,309 @@
+/* SilverLiterature — global stylesheet.
+   Design language and rationale: docs/05_UI_UX_Guidelines.md.
+   Operational software: large targets, high contrast, no decorative motion. */
+
+:root {
+  --color-primary: #1552b0;
+  --color-primary-dark: #103f88;
+  --color-success: #1c7a3e;
+  --color-warning: #9a6200;
+  --color-danger: #b3261e;
+
+  --color-text: #1a1c1f;
+  --color-text-muted: #5a6069;
+  --color-surface: #ffffff;
+  --color-background: #f2f4f7;
+  --color-border: #d3d8de;
+
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+
+  --radius: 6px;
+
+  /* System fonts only: nothing to download, so text renders instantly even on
+     a slow stockroom network. */
+  --font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-stack);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+/* ---------- Header ---------- */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.app-header__brand {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+.app-header__nav {
+  display: flex;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.app-header__nav a {
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius);
+  /* Comfortably tappable on a tablet without precise aim. */
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.app-header__nav a:hover,
+.app-header__nav a:focus-visible {
+  background: var(--color-background);
+}
+
+.app-header__user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.app-header__name {
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Layout ---------- */
+
+.app-main {
+  padding: var(--space-lg);
+}
+
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.page--narrow {
+  max-width: 640px;
+}
+
+.page__title {
+  margin: 0 0 var(--space-sm);
+  font-size: 1.5rem;
+}
+
+.page__subtitle {
+  margin: 0 0 var(--space-lg);
+  color: var(--color-text-muted);
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-lg);
+}
+
+.card-grid {
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  margin-top: var(--space-lg);
+}
+
+.card__title {
+  margin: 0 0 var(--space-sm);
+  font-size: 1.0625rem;
+}
+
+.card__body {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.card--placeholder {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* ---------- Sign-in ---------- */
+
+.auth {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 6vh;
+}
+
+.auth__card {
+  width: 100%;
+  max-width: 400px;
+}
+
+.auth__title {
+  margin: 0;
+  font-size: 1.5rem;
+  color: var(--color-primary);
+}
+
+.auth__subtitle {
+  margin: 0 0 var(--space-lg);
+  color: var(--color-text-muted);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Forms ---------- */
+
+.form__field {
+  margin-bottom: var(--space-md);
+}
+
+/* Always a visible label. Placeholder-only labelling disappears the moment
+   someone starts typing, exactly when they may need it most. */
+.form__label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.form__input {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  min-height: 44px;
+}
+
+.form__input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+  border-color: var(--color-primary);
+}
+
+/* ---------- Buttons ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+  padding: 0.625rem 1.25rem;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.button--primary {
+  color: #fff;
+  background: var(--color-primary);
+}
+
+.button--primary:hover {
+  background: var(--color-primary-dark);
+}
+
+.button--quiet {
+  color: var(--color-text);
+  background: transparent;
+  border-color: var(--color-border);
+}
+
+.button--quiet:hover {
+  background: var(--color-background);
+}
+
+.button--block {
+  width: 100%;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Alerts ---------- */
+
+/* Every alert pairs colour with an icon and wording, so status is never
+   carried by colour alone. */
+.alert {
+  padding: 0.75rem var(--space-md);
+  border-radius: var(--radius);
+  border: 1px solid;
+  margin-bottom: var(--space-md);
+}
+
+.alert--danger {
+  color: #7d1a15;
+  background: #fdeceb;
+  border-color: #f3c4c1;
+}
+
+.alert--info {
+  color: #0d3b6e;
+  background: #e8f1fc;
+  border-color: #bcd6f5;
+}
+
+/* ---------- Errors ---------- */
+
+.error__message {
+  font-size: 1.0625rem;
+}
+
+.error__reference {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.error__hint {
+  display: block;
+}
+
+.error__stack {
+  overflow-x: auto;
+  padding: var(--space-md);
+  background: #f7f8fa;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
+}
