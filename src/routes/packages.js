@@ -1,7 +1,7 @@
 // Making up a package for a household, and recording what happened to it.
 //
 // This is the screen the application exists for. The assistant should not have
-// to remember or work out anything: the list is already correct when it loads,
+// to remember or work anything out: the list is already correct when it loads,
 // and the job is to check it and confirm.
 
 const express = require('express');
@@ -20,7 +20,7 @@ router.get('/households/:id/prepare', async (req, res, next) => {
     const [household] = await db.query('SELECT id, name FROM households WHERE id = @id', { id });
     if (!household) throw notFound('No such household.');
 
-    // One package at a time per household. Otherwise two half-made packages
+    // One package at a time per household, otherwise two half-made packages
     // could both claim the same issue.
     const [open] = await db.query(
       `SELECT TOP 1 id FROM packages WHERE household_id = @id AND status = 'prepared'`,
@@ -29,7 +29,11 @@ router.get('/households/:id/prepare', async (req, res, next) => {
     if (open) return res.redirect(`/packages/${open.id}`);
 
     const items = await due.forHousehold(id);
-    res.render('packages/prepare', { title: `Prepare for ${household.name}`, household, items });
+    res.render('packages/prepare', {
+      title: `Prepare for ${household.name}`,
+      household,
+      items,
+    });
   } catch (err) {
     next(err);
   }
@@ -49,24 +53,30 @@ router.post('/households/:id/prepare', async (req, res, next) => {
       if (open) throw conflict('A package for this household is already waiting.');
 
       const [pkg] = await run(
-        `INSERT INTO packages (household_id, prepared_by)
-         OUTPUT inserted.id
+        `INSERT INTO packages (household_id, prepared_by) OUTPUT inserted.id
          VALUES (@householdId, @userId)`,
         { householdId, userId: req.session.user.id }
       );
 
       for (const item of chosen) {
-        // Check again here rather than trusting the form. The screen may have
-        // been open for a while, and someone else may have given out this issue
-        // or taken the last copies in the meantime.
-        if (!(await stillDueIn(run, householdId, item.issueId))) {
+        // Checked again here rather than trusted from the form. The screen may
+        // have been open a while, and someone else may have given this issue out
+        // in the meantime.
+        if (!(await stillDue(run, householdId, item.issueId))) {
           throw conflict('Someone has already given out one of these issues. Reload and try again.');
         }
 
-        const [stock] = await run('SELECT on_hand AS onHand FROM issue_stock WHERE issue_id = @issueId', {
-          issueId: item.issueId,
-        });
-        if ((stock?.onHand ?? 0) < item.quantity) {
+        // Taking the copies off the shelf and confirming there were enough
+        // happen in the same statement: the WHERE clause refuses to run if the
+        // count would go negative. Checking first and subtracting after would
+        // leave a gap in which another assistant could take the last copies.
+        const taken = await run(
+          `UPDATE publication_issues SET stock = stock - @quantity
+           OUTPUT inserted.id
+           WHERE id = @issueId AND stock >= @quantity`,
+          item
+        );
+        if (taken.length === 0) {
           throw conflict('There are not enough copies left of one of these issues. Reload and try again.');
         }
 
@@ -101,7 +111,7 @@ router.get('/packages/:id', async (req, res, next) => {
     if (!pkg) throw notFound('No such package.');
 
     const items = await db.query(
-      `SELECT pi.quantity, pub.name AS publication, pub.language, i.label AS issue
+      `SELECT pi.quantity, pub.name AS publication, pub.language, pub.font, i.label AS issue
        FROM package_items pi
        JOIN publication_issues i ON i.id = pi.issue_id
        JOIN publications pub ON pub.id = i.publication_id
@@ -116,13 +126,10 @@ router.get('/packages/:id', async (req, res, next) => {
   }
 });
 
-// Closing a package off. Only one of these can apply, and only while it is
-// still waiting.
+// Closing a package off. Only one of these applies, and only while it is still
+// waiting to be delivered.
 router.post('/packages/:id/delivered', (req, res, next) => close(req, res, next, 'delivered'));
 router.post('/packages/:id/failed', (req, res, next) => close(req, res, next, 'failed'));
-
-// Cancelling puts the literature back: the stock view stops counting a
-// cancelled package, so its copies return to the shelf automatically.
 router.post('/packages/:id/cancelled', (req, res, next) => close(req, res, next, 'cancelled'));
 
 async function close(req, res, next, status) {
@@ -131,16 +138,32 @@ async function close(req, res, next, status) {
     const reason = status === 'failed' ? (req.body.reason ?? '').trim() : null;
     if (status === 'failed' && !reason) throw badRequest('Say why it could not be delivered.');
 
-    const changed = await db.query(
-      `UPDATE packages
-       SET status = @status, closed_at = SYSUTCDATETIME(), failure_reason = @reason
-       OUTPUT inserted.id
-       WHERE id = @id AND status = 'prepared'`,
-      { id, status, reason }
-    );
+    await db.transaction(async (run) => {
+      const changed = await run(
+        `UPDATE packages SET status = @status, closed_at = SYSUTCDATETIME(), failure_reason = @reason
+         OUTPUT inserted.id
+         WHERE id = @id AND status = 'prepared'`,
+        { id, status, reason }
+      );
 
-    // No rows changed means it was already closed — possibly in another tab.
-    if (changed.length === 0) throw conflict('This package has already been closed.');
+      // Nothing changed means it was already closed, quite possibly in another
+      // tab. Stopping here also prevents cancelling twice and returning the same
+      // copies to stock twice over.
+      if (changed.length === 0) throw conflict('This package has already been closed.');
+
+      // Cancelling puts the literature back on the shelf. Delivered and failed
+      // do not: in both cases it has genuinely left, and a failed delivery is
+      // still sitting in the bag waiting for another attempt.
+      if (status === 'cancelled') {
+        await run(
+          `UPDATE i SET i.stock = i.stock + pi.quantity
+           FROM publication_issues i
+           JOIN package_items pi ON pi.issue_id = i.id
+           WHERE pi.package_id = @id`,
+          { id }
+        );
+      }
+    });
 
     res.redirect(`/packages/${id}`);
   } catch (err) {
@@ -148,8 +171,8 @@ async function close(req, res, next, status) {
   }
 }
 
-/** Same rule as due.stillDue, run on the transaction's own connection. */
-async function stillDueIn(run, householdId, issueId) {
+/** Has this household still not been given this issue? */
+async function stillDue(run, householdId, issueId) {
   const rows = await run(
     `SELECT 1 AS ok FROM publication_issues i
      WHERE i.id = @issueId

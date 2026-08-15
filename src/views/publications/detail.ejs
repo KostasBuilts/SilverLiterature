@@ -1,7 +1,13 @@
 <%- include('../partials/header') %>
 
-<h1 class="title"><%= publication.name %></h1>
-<p class="muted"><%= publication.language %> · <%= publication.kind %></p>
+<div class="bar">
+  <h1 class="title">
+    <%= publication.name %>
+    <% if (publication.font === 'large') { %><span class="tag">Large print</span><% } %>
+  </h1>
+</div>
+
+<p class="muted"><%= publication.kind %> · <%= publication.language %></p>
 
 <div class="card">
   <h2 class="subtitle">Issues</h2>
@@ -15,17 +21,18 @@
       <% issues.forEach(function (i) { %>
       <tr>
         <td><%= i.label %></td>
-        <td class="right"><%= i.onHand %></td>
+        <td class="right <%= i.stock <= 0 ? 'out' : '' %>"><%= i.stock %></td>
       </tr>
       <% }) %>
     </tbody>
   </table>
+  <p class="muted">Counts are changed on the <a href="/stock">stock page</a>.</p>
   <% } %>
 
   <% if (publication.is_periodical) { %>
   <hr class="rule" />
   <h3 class="subtitle">Add a month</h3>
-  <p class="muted">Add the month before recording a shipment that contains it.</p>
+  <p class="muted">Add the month when it arrives, along with how many copies came.</p>
 
   <form method="POST" action="/publications/<%= publication.id %>/issues" class="inline-form">
     <input type="hidden" name="_token" value="<%= token %>" />
@@ -44,10 +51,23 @@
       <% }) %>
     </select>
 
+    <label class="sr-only" for="stock">Copies received</label>
+    <input class="input input--tiny" id="stock" name="stock" type="number" min="0"
+           placeholder="Copies" />
+
     <button class="button button--plain" type="submit">Add</button>
   </form>
   <% } %>
 </div>
+
+<form method="POST" action="/publications/<%= publication.id %>/remove" class="danger-zone">
+  <input type="hidden" name="_token" value="<%= token %>" />
+  <button class="link-button" type="submit">Remove this publication</button>
+  <span class="muted">
+    If it has already been handed out, it is kept but hidden so past packages
+    still make sense. Any standing orders for it are ended.
+  </span>
+</form>
 
 <p><a href="/publications">Back to publications</a></p>
 

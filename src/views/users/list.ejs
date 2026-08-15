@@ -1,0 +1,80 @@
+<%- include('../partials/header') %>
+
+<div class="bar">
+  <h1 class="title">Users</h1>
+  <a class="button button--main" href="/users/new">Add user</a>
+</div>
+
+<% if (notice) { %>
+<p class="alert alert--good" role="status">
+  ✓ <%= { created: 'User created.', updated: 'Role changed.', enabled: 'Account turned on.',
+          disabled: 'Account turned off and signed out.', password: 'Password reset and signed out.',
+          unlocked: 'Account unlocked.' }[notice] || 'Done.' %>
+</p>
+<% } %>
+
+<table class="table">
+  <thead>
+    <tr><th>Name</th><th>Username</th><th>Role</th><th>Last signed in</th><th></th></tr>
+  </thead>
+  <tbody>
+    <% users.forEach(function (u) { %>
+    <tr class="<%= u.isActive ? '' : 'row--off' %>">
+      <td>
+        <%= u.fullName %>
+        <% if (!u.isActive) { %><span class="tag">Turned off</span><% } %>
+        <% if (u.lockedUntil && new Date(u.lockedUntil) > new Date()) { %>
+        <span class="tag tag--bad">✕ Locked</span>
+        <% } %>
+        <% if (u.id === user.id) { %><span class="muted">(you)</span><% } %>
+      </td>
+      <td><%= u.username %></td>
+
+      <td>
+        <form method="POST" action="/users/<%= u.id %>/role" class="inline-form">
+          <input type="hidden" name="_token" value="<%= token %>" />
+          <label class="sr-only" for="role<%= u.id %>">Role</label>
+          <select class="input" id="role<%= u.id %>" name="role"
+                  <%= u.id === user.id ? 'disabled' : '' %>>
+            <option value="assistant" <%= u.role === 'assistant' ? 'selected' : '' %>>Assistant</option>
+            <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>Administrator</option>
+          </select>
+          <% if (u.id !== user.id) { %>
+          <button class="button button--plain" type="submit">Change</button>
+          <% } %>
+        </form>
+      </td>
+
+      <td class="muted">
+        <%= u.lastLoginAt ? u.lastLoginAt.toISOString().slice(0, 10) : 'Never' %>
+      </td>
+
+      <td class="right nowrap">
+        <% if (u.lockedUntil && new Date(u.lockedUntil) > new Date()) { %>
+        <form method="POST" action="/users/<%= u.id %>/unlock" class="inline-block">
+          <input type="hidden" name="_token" value="<%= token %>" />
+          <button class="link-button" type="submit">Unlock</button>
+        </form>
+        <% } %>
+
+        <a href="/users/<%= u.id %>/password">Reset password</a>
+
+        <% if (u.id !== user.id) { %>
+        <form method="POST" action="/users/<%= u.id %>/active" class="inline-block">
+          <input type="hidden" name="_token" value="<%= token %>" />
+          <input type="hidden" name="active" value="<%= u.isActive ? '0' : '1' %>" />
+          <button class="link-button" type="submit"><%= u.isActive ? 'Turn off' : 'Turn on' %></button>
+        </form>
+        <% } %>
+      </td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<p class="muted">
+  Accounts are turned off rather than deleted, so the packages they made up
+  still show who did the work.
+</p>
+
+<%- include('../partials/footer') %>

@@ -10,30 +10,41 @@
   <form method="POST" action="/publications">
     <input type="hidden" name="_token" value="<%= token %>" />
 
+    <label class="label" for="kind">Kind</label>
+    <select class="input" id="kind" name="kind" required
+            data-with-font="<%= kindsWithFont.join('|') %>">
+      <option value="">Choose…</option>
+      <% kinds.forEach(function (k) { %>
+      <option value="<%= k %>" <%= publication.kind === k ? 'selected' : '' %>><%= k %></option>
+      <% }) %>
+    </select>
+
     <label class="label" for="name">Name</label>
     <input class="input" id="name" name="name" value="<%= publication.name || '' %>"
-           placeholder="Watchtower Study Edition" required autofocus />
+           placeholder="Watchtower Study Edition" required />
 
     <label class="label" for="language">Language</label>
     <input class="input" id="language" name="language" value="<%= publication.language || '' %>"
            placeholder="English" required />
 
-    <label class="label" for="kind">Kind</label>
-    <input class="input" id="kind" name="kind" value="<%= publication.kind || '' %>"
-           placeholder="Watchtower, Workbook, Brochure, Book" required />
-
-    <label class="check">
-      <input type="checkbox" name="isPeriodical" <%= publication.isPeriodical ? 'checked' : '' %> />
-      Issued monthly
-    </label>
-    <p class="muted">
-      Tick this for something like the Watchtower or the Workbook, where a new
-      issue arrives each month. Leave it clear for a book or brochure.
-    </p>
+    <%# Only shown for the kinds that come both ways. The server decides this
+        too, so the choice cannot be smuggled in for a kind that has no fonts. %>
+    <div id="font-choice" hidden>
+      <span class="label">Print size</span>
+      <% fonts.forEach(function (f) { %>
+      <label class="check">
+        <input type="radio" name="font" value="<%= f.value %>"
+               <%= publication.font === f.value ? 'checked' : '' %> />
+        <%= f.label %>
+      </label>
+      <% }) %>
+    </div>
 
     <button type="submit" class="button button--main">Save</button>
     <a class="button button--plain" href="/publications">Cancel</a>
   </form>
 </div>
+
+<script src="/js/publication-form.js"></script>
 
 <%- include('../partials/footer') %>

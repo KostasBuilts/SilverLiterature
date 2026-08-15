@@ -20,7 +20,10 @@
     <tbody>
       <% items.forEach(function (i) { %>
       <tr>
-        <td><%= i.publication %> <span class="muted">(<%= i.language %>)</span></td>
+        <td>
+          <%= i.publication %>
+          <span class="muted">(<%= i.language %><% if (i.font === 'large') { %>, large print<% } %>)</span>
+        </td>
         <td><%= i.issue %></td>
         <td class="right"><%= i.quantity %></td>
       </tr>

@@ -78,9 +78,9 @@ app.use(require('./routes/auth'));
 app.use(require('./routes/home'));
 app.use(require('./routes/households'));
 app.use(require('./routes/publications'));
-app.use(require('./routes/shipments'));
 app.use(require('./routes/packages'));
 app.use(require('./routes/stock'));
+app.use(require('./routes/users'));
 
 app.use(missing);
 app.use(onError);

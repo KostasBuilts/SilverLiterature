@@ -5,7 +5,7 @@
 
 <%
   // A row can only be picked if something is due and there are enough copies.
-  var ready = items.filter(function (i) { return i.issueId && i.onHand >= i.quantity; });
+  var ready = items.filter(function (i) { return i.issueId && i.stock >= i.quantity; });
 %>
 
 <% if (items.length === 0) { %>
@@ -22,7 +22,7 @@
     <% items.forEach(function (item) { %>
     <%
       var nothingDue = !item.issueId;
-      var short = item.issueId && item.onHand < item.quantity;
+      var short = item.issueId && item.stock < item.quantity;
       var pickable = !nothingDue && !short;
     %>
     <div class="pick__row <%= pickable ? '' : 'pick__row--off' %>">
@@ -36,7 +36,9 @@
         <label class="pick__name" <% if (pickable) { %>for="i<%= item.issueId %>"<% } %>>
           <%= item.publication %>
         </label>
-        <div class="muted"><%= item.language %></div>
+        <div class="muted">
+          <%= item.language %><% if (item.font === 'large') { %> · large print<% } %>
+        </div>
       </div>
 
       <div class="pick__issue">
@@ -52,7 +54,7 @@
         <label class="sr-only" for="q<%= item.issueId %>">Quantity</label>
         <input class="input input--tiny" id="q<%= item.issueId %>" type="number"
                name="quantity[<%= item.issueId %>]" value="<%= item.quantity %>"
-               min="1" max="<%= item.onHand %>" />
+               min="1" max="<%= item.stock %>" />
         <% } %>
       </div>
 
@@ -60,9 +62,9 @@
         <% if (nothingDue) { %>
           <span class="tag">— Nothing due</span>
         <% } else if (short) { %>
-          <span class="tag tag--bad">✕ Only <%= item.onHand %> in stock, need <%= item.quantity %></span>
+          <span class="tag tag--bad">✕ Only <%= item.stock %> in stock, need <%= item.quantity %></span>
         <% } else { %>
-          <span class="tag tag--good">✓ In stock (<%= item.onHand %>)</span>
+          <span class="tag tag--good">✓ In stock (<%= item.stock %>)</span>
         <% } %>
       </div>
     </div>
