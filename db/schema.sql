@@ -1,39 +1,43 @@
 /* ============================================================================
    SilverLiterature — Database Schema (Microsoft SQL Server 2019+)
    ============================================================================
-   Run this once, by hand, in SQL Server Management Studio or Azure Data Studio
-   (open the file and press F5), or from a terminal:
+   Run this in SQL Server Management Studio or Azure Data Studio (open it and
+   press F5), or from a terminal:
 
        sqlcmd -S <server> -d <database> -i db/schema.sql
 
-   The "GO" lines are batch separators that those tools understand. They are not
-   part of SQL itself, which is why the application never runs this file.
+   The "GO" lines are batch separators those tools understand; they are not part
+   of SQL itself, which is why the application never runs this file.
+
+   Running it again wipes everything and starts over — the drops at the top see
+   to that. Fine while building, not something to run on real data.
 
    ----------------------------------------------------------------------------
-   Twelve tables and one view. The shape follows the actual job:
+   Nine tables:
 
      who we serve      households -> publishers
      what we hand out  publications -> publication_issues
      what they expect  standing_orders
-     what came in      shipments -> shipment_items
      what went out     packages -> package_items
-     corrections       stock_adjustments
      who is using it   users, sessions
 
-   How stock is calculated
-   -----------------------
-   There is no "quantity in stock" column anywhere, on purpose. A stored count
-   drifts: someone updates it twice, or a crash lands between two writes, and
-   afterwards nothing tells you which number was right. Instead stock is worked
-   out from the events that actually moved literature:
-
-       received - handed out + corrections
-
-   Those three come from shipment_items, package_items and stock_adjustments,
-   and the issue_stock view at the bottom of this file does the arithmetic. It
-   is always right by construction, and every number can be traced back to the
-   shipment or package that caused it.
+   Stock lives on publication_issues as a plain number that assistants type in
+   directly. The application keeps it honest at the two moments literature
+   actually moves: making up a package takes copies off the shelf, and
+   cancelling one puts them back.
    ============================================================================ */
+
+-- Children before parents, so foreign keys never block a drop.
+DROP TABLE IF EXISTS package_items;
+DROP TABLE IF EXISTS packages;
+DROP TABLE IF EXISTS standing_orders;
+DROP TABLE IF EXISTS publication_issues;
+DROP TABLE IF EXISTS publications;
+DROP TABLE IF EXISTS publishers;
+DROP TABLE IF EXISTS households;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS users;
+GO
 
 -- ---------------------------------------------------------------------------
 -- users — everyone who can sign in
@@ -70,8 +74,7 @@ GO
 
 -- ---------------------------------------------------------------------------
 -- households — who receives literature. This is the unit that owns a standing
--- order and a delivery history, so a family and a single person are handled
--- exactly the same way.
+-- order and a delivery history, so a family and a single person work the same.
 -- ---------------------------------------------------------------------------
 CREATE TABLE households (
     id         INT IDENTITY(1,1) PRIMARY KEY,
@@ -85,8 +88,7 @@ CREATE TABLE households (
 GO
 
 -- ---------------------------------------------------------------------------
--- publishers — the people in a household. Recorded for contact and reference;
--- distribution itself always happens at the household level.
+-- publishers — the people in a household, for contact and reference.
 -- ---------------------------------------------------------------------------
 CREATE TABLE publishers (
     id           INT IDENTITY(1,1) PRIMARY KEY,
@@ -101,44 +103,58 @@ CREATE INDEX IX_publishers_household ON publishers (household_id);
 GO
 
 -- ---------------------------------------------------------------------------
--- publications — a title in one language. The English and Greek Watchtower are
--- two rows here, which keeps a standing order a plain reference to one of them.
+-- publications — a title, in one language, in one font size.
 --
--- `language` and `kind` are plain text rather than lookup tables. With a
--- handful of values that never need their own screens, two extra tables and two
--- extra joins on every query buy nothing.
+-- The English and Greek Watchtower are separate rows, and so are the regular
+-- and large print editions of the same title. Each is ordered, counted and
+-- handed out on its own, so each needs its own row for stock to mean anything.
+--
+-- `font` is 'regular' or 'large' for the kinds that come both ways, and NULL
+-- for the kinds that do not.
 -- ---------------------------------------------------------------------------
 CREATE TABLE publications (
     id            INT IDENTITY(1,1) PRIMARY KEY,
     name          NVARCHAR(150) NOT NULL,
-    language      NVARCHAR(60)  NOT NULL,          -- 'English', 'Greek'
-    kind          NVARCHAR(60)  NOT NULL,          -- 'Watchtower', 'Workbook', 'Brochure', 'Book'
+    language      NVARCHAR(60)  NOT NULL,
+    kind          NVARCHAR(40)  NOT NULL,
+    font          NVARCHAR(10)  NULL,
     is_periodical BIT           NOT NULL DEFAULT 0,
     is_active     BIT           NOT NULL DEFAULT 1,
     created_at    DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
-    CONSTRAINT UQ_publications UNIQUE (name, language)
+    CONSTRAINT CK_publications_kind CHECK (kind IN (
+        'Watchtower', 'Watchtower Study Edition', 'Meeting Workbook', 'Awake', 'Books', 'Other')),
+    CONSTRAINT CK_publications_font CHECK (font IS NULL OR font IN ('regular', 'large')),
+    -- SQL Server allows a single NULL here, which is what we want: one 'Awake,
+    -- English, no font' row, and separate regular and large print rows for the
+    -- kinds that have them.
+    CONSTRAINT UQ_publications UNIQUE (name, language, font)
 );
 GO
 
 -- ---------------------------------------------------------------------------
--- publication_issues — one dated instance of a publication.
+-- publication_issues — one dated instance of a publication, and its stock.
 --
--- Monthly titles get one row per month. Everything else gets a single row
--- labelled 'Standard'. That way shipments, packages and stock always point at
--- an issue, and no query ever needs a special case for books.
+-- Monthly titles get a row per month. Everything else gets one row labelled
+-- 'Standard', so shipments of books and packages containing them still point at
+-- an issue and no query needs a special case.
 --
--- `sort_order` is what puts issues in sequence: 202608 for August 2026, 202609
--- for September, and 0 for a 'Standard' issue. Deciding what a household should
--- receive next means taking the lowest sort_order they have not had yet.
+-- `sort_order` puts issues in sequence: 202608 for August 2026, 202609 for
+-- September, 0 for 'Standard'. Deciding what a household gets next means taking
+-- the lowest sort_order they have not had yet.
 -- ---------------------------------------------------------------------------
 CREATE TABLE publication_issues (
     id             INT IDENTITY(1,1) PRIMARY KEY,
     publication_id INT           NOT NULL,
     label          NVARCHAR(100) NOT NULL,          -- 'August 2026', or 'Standard'
     sort_order     INT           NOT NULL,          -- 202608, or 0
+    stock          INT           NOT NULL DEFAULT 0,
     created_at     DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT FK_issues_publication FOREIGN KEY (publication_id) REFERENCES publications(id) ON DELETE CASCADE,
-    CONSTRAINT UQ_issues UNIQUE (publication_id, label)
+    CONSTRAINT UQ_issues UNIQUE (publication_id, label),
+    -- Stock can reach zero but never go below it. The application relies on this
+    -- when making up a package: it subtracts, and the database refuses if that
+    -- would take the count negative.
+    CONSTRAINT CK_issues_stock CHECK (stock >= 0)
 );
 GO
 
@@ -148,9 +164,9 @@ GO
 -- ---------------------------------------------------------------------------
 -- standing_orders — what a household expects every month.
 --
--- Deliberately points at a publication, never at an issue: "one Greek
--- Watchtower, every month", not "the August one". Which issue is due is worked
--- out from delivery history each time a package is prepared.
+-- Points at a publication, never at an issue: "one Greek Watchtower, every
+-- month", not "the August one". Which issue is due is worked out from delivery
+-- history each time a package is made up.
 -- ---------------------------------------------------------------------------
 CREATE TABLE standing_orders (
     id             INT IDENTITY(1,1) PRIMARY KEY,
@@ -164,54 +180,23 @@ CREATE TABLE standing_orders (
 );
 GO
 
--- A household may only have one active order per publication. Checking this in
--- code alone would race: two people saving at once could both look, both find
--- nothing, and both insert. Old inactive rows are excluded by the WHERE clause,
--- so history is unaffected.
+-- One active order per household per publication. Checking this in code alone
+-- would race: two people saving at once could both look, both find nothing, and
+-- both insert. Inactive rows are excluded, so history is unaffected.
 CREATE UNIQUE INDEX UQ_so_active
     ON standing_orders (household_id, publication_id)
     WHERE is_active = 1;
 GO
 
 -- ---------------------------------------------------------------------------
--- shipments — literature arriving. Everything that increases stock.
--- ---------------------------------------------------------------------------
-CREATE TABLE shipments (
-    id            INT IDENTITY(1,1) PRIMARY KEY,
-    received_date DATE          NOT NULL,
-    notes         NVARCHAR(500) NULL,
-    received_by   INT           NOT NULL,
-    created_at    DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
-    CONSTRAINT FK_shipments_user FOREIGN KEY (received_by) REFERENCES users(id)
-);
-GO
-
-CREATE TABLE shipment_items (
-    id          INT IDENTITY(1,1) PRIMARY KEY,
-    shipment_id INT NOT NULL,
-    issue_id    INT NOT NULL,
-    quantity    INT NOT NULL,
-    CONSTRAINT FK_si_shipment FOREIGN KEY (shipment_id) REFERENCES shipments(id) ON DELETE CASCADE,
-    CONSTRAINT FK_si_issue FOREIGN KEY (issue_id) REFERENCES publication_issues(id),
-    CONSTRAINT CK_si_quantity CHECK (quantity > 0),
-    CONSTRAINT UQ_si UNIQUE (shipment_id, issue_id)
-);
-GO
-
-CREATE INDEX IX_si_issue ON shipment_items (issue_id);
-GO
-
--- ---------------------------------------------------------------------------
 -- packages — literature going out to one household on one occasion.
 --
--- Status moves in one direction:
---
 --     prepared -> delivered      they took it
---              -> failed         nobody home, come back later
---              -> cancelled      prepared by mistake, put it back
+--              -> failed         nobody home, try again later
+--              -> cancelled      made up by mistake, put it back
 --
--- A cancelled package returns its copies to stock; the other two do not, since
--- the literature really did leave the shelf.
+-- Cancelling returns the copies to stock. The other two do not, because the
+-- literature really did leave the shelf.
 -- ---------------------------------------------------------------------------
 CREATE TABLE packages (
     id             INT IDENTITY(1,1) PRIMARY KEY,
@@ -219,7 +204,7 @@ CREATE TABLE packages (
     status         NVARCHAR(20)  NOT NULL DEFAULT 'prepared',
     prepared_by    INT           NOT NULL,
     prepared_at    DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
-    closed_at      DATETIME2     NULL,              -- when it became delivered/failed/cancelled
+    closed_at      DATETIME2     NULL,
     failure_reason NVARCHAR(255) NULL,
     CONSTRAINT FK_pkg_household FOREIGN KEY (household_id) REFERENCES households(id),
     CONSTRAINT FK_pkg_user FOREIGN KEY (prepared_by) REFERENCES users(id),
@@ -244,56 +229,6 @@ GO
 
 -- Answering "has this household had this issue already?" reads this index.
 CREATE INDEX IX_pi_issue ON package_items (issue_id);
-GO
-
--- ---------------------------------------------------------------------------
--- stock_adjustments — corrections that no shipment or package explains:
--- water damage, a recount, copies handed back.
---
--- Negative to remove copies, positive to add them. Rows are never edited or
--- deleted; a wrong adjustment is fixed by entering the opposite one, so the
--- reason for every change stays on the record.
--- ---------------------------------------------------------------------------
-CREATE TABLE stock_adjustments (
-    id         INT IDENTITY(1,1) PRIMARY KEY,
-    issue_id   INT           NOT NULL,
-    quantity   INT           NOT NULL,          -- negative removes, positive adds
-    reason     NVARCHAR(255) NOT NULL,
-    created_by INT           NOT NULL,
-    created_at DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
-    CONSTRAINT FK_adj_issue FOREIGN KEY (issue_id) REFERENCES publication_issues(id),
-    CONSTRAINT FK_adj_user FOREIGN KEY (created_by) REFERENCES users(id),
-    CONSTRAINT CK_adj_quantity CHECK (quantity <> 0)
-);
-GO
-
-CREATE INDEX IX_adj_issue ON stock_adjustments (issue_id);
-GO
-
-/* ============================================================================
-   issue_stock — how many copies of each issue are on the shelf.
-
-   Defined once, here, so every screen and report gets the same answer. Query it
-   like a table:
-
-       SELECT * FROM issue_stock WHERE issue_id = 12;
-   ============================================================================ */
-CREATE VIEW issue_stock AS
-SELECT
-    i.id AS issue_id,
-      ISNULL((SELECT SUM(si.quantity)
-              FROM shipment_items si
-              WHERE si.issue_id = i.id), 0)
-    - ISNULL((SELECT SUM(pi.quantity)
-              FROM package_items pi
-              JOIN packages p ON p.id = pi.package_id
-              WHERE pi.issue_id = i.id
-                AND p.status <> 'cancelled'), 0)
-    + ISNULL((SELECT SUM(a.quantity)
-              FROM stock_adjustments a
-              WHERE a.issue_id = i.id), 0)
-    AS on_hand
-FROM publication_issues i;
 GO
 
 /* ============================================================================

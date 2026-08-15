@@ -61,7 +61,7 @@ router.get('/households/:id', async (req, res, next) => {
     const [publishers, orders, packages, dueNow, publications] = await Promise.all([
       db.query('SELECT id, name FROM publishers WHERE household_id = @id AND is_active = 1 ORDER BY name', { id }),
       db.query(
-        `SELECT s.id, s.quantity, p.name, p.language
+        `SELECT s.id, s.quantity, p.name, p.language, p.font
          FROM standing_orders s
          JOIN publications p ON p.id = s.publication_id
          WHERE s.household_id = @id AND s.is_active = 1
@@ -76,7 +76,7 @@ router.get('/households/:id', async (req, res, next) => {
       due.forHousehold(id),
       // Only publications this household has not already got an order for.
       db.query(
-        `SELECT p.id, p.name, p.language FROM publications p
+        `SELECT p.id, p.name, p.language, p.font FROM publications p
          WHERE p.is_active = 1
            AND NOT EXISTS (SELECT 1 FROM standing_orders s
                            WHERE s.publication_id = p.id AND s.household_id = @id AND s.is_active = 1)

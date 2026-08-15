@@ -27,12 +27,15 @@
       <tbody>
         <% due.forEach(function (d) { %>
         <tr>
-          <td><%= d.publication %> <span class="muted">(<%= d.language %>)</span></td>
+          <td>
+            <%= d.publication %>
+            <span class="muted">(<%= d.language %><% if (d.font === 'large') { %>, large print<% } %>)</span>
+          </td>
           <td>
             <% if (d.issueId) { %>
               <%= d.issueLabel %>
-              <% if (d.onHand < d.quantity) { %>
-              <span class="tag tag--bad">✕ only <%= d.onHand %> left</span>
+              <% if (d.stock < d.quantity) { %>
+              <span class="tag tag--bad">✕ only <%= d.stock %> left</span>
               <% } %>
             <% } else { %>
               <span class="muted">Up to date</span>
@@ -49,7 +52,11 @@
     <h2 class="subtitle">Standing orders</h2>
     <% orders.forEach(function (o) { %>
     <div class="row">
-      <span><%= o.name %> <span class="muted">(<%= o.language %>)</span> × <%= o.quantity %></span>
+      <span>
+        <%= o.name %>
+        <span class="muted">(<%= o.language %><% if (o.font === 'large') { %>, large print<% } %>)</span>
+        × <%= o.quantity %>
+      </span>
       <form method="POST" action="/orders/<%= o.id %>/remove">
         <input type="hidden" name="_token" value="<%= token %>" />
         <button class="link-button" type="submit">Remove</button>
@@ -64,7 +71,7 @@
       <select class="input" id="publicationId" name="publicationId" required>
         <option value="">Add a publication…</option>
         <% publications.forEach(function (p) { %>
-        <option value="<%= p.id %>"><%= p.name %> (<%= p.language %>)</option>
+        <option value="<%= p.id %>"><%= p.name %> (<%= p.language %><% if (p.font === 'large') { %>, large print<% } %>)</option>
         <% }) %>
       </select>
       <label class="sr-only" for="quantity">Quantity</label>

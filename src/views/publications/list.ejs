@@ -9,14 +9,20 @@
 <p class="empty">No publications yet. Add the ones your congregation receives.</p>
 <% } else { %>
 <table class="table">
-  <thead><tr><th>Name</th><th>Language</th><th>Kind</th><th>Issues</th></tr></thead>
+  <thead>
+    <tr><th>Name</th><th>Kind</th><th>Language</th><th class="right">Issues</th><th class="right">In stock</th></tr>
+  </thead>
   <tbody>
     <% publications.forEach(function (p) { %>
     <tr>
-      <td><a href="/publications/<%= p.id %>"><%= p.name %></a></td>
+      <td>
+        <a href="/publications/<%= p.id %>"><%= p.name %></a>
+        <% if (p.font === 'large') { %><span class="tag">Large print</span><% } %>
+      </td>
+      <td><%= p.kind %></td>
       <td><%= p.language %></td>
-      <td><%= p.kind %><% if (p.isPeriodical) { %> <span class="muted">· monthly</span><% } %></td>
-      <td><%= p.issues %></td>
+      <td class="right"><%= p.issues %></td>
+      <td class="right"><%= p.stock %></td>
     </tr>
     <% }) %>
   </tbody>

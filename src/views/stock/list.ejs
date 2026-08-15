@@ -2,54 +2,55 @@
 
 <h1 class="title">Stock</h1>
 <p class="muted">
-  Worked out from what has arrived, what has gone out, and any corrections —
-  there is no stored total to go out of date.
+  Type over any count and press Save. Making up a package takes copies off
+  automatically, so this is only for arrivals, damage and recounts.
 </p>
 
-<% if (rows.length === 0) { %>
-<p class="empty">Nothing in stock yet. Record a shipment first.</p>
+<% if (saved) { %>
+<p class="alert alert--good" role="status">✓ Saved.</p>
+<% } %>
+
+<% if (groups.length === 0) { %>
+<p class="empty">
+  No publications yet. <a href="/publications/new">Add one first.</a>
+</p>
 <% } else { %>
 
-<table class="table">
-  <thead><tr><th>Publication</th><th>Issue</th><th class="right">In stock</th></tr></thead>
-  <tbody>
-    <% rows.forEach(function (r) { %>
-    <tr>
-      <td><%= r.publication %> <span class="muted">(<%= r.language %>)</span></td>
-      <td><%= r.issue %></td>
-      <td class="right <%= r.onHand <= 0 ? 'out' : '' %>"><%= r.onHand %></td>
-    </tr>
-    <% }) %>
-  </tbody>
-</table>
+<form method="POST" action="/stock">
+  <input type="hidden" name="_token" value="<%= token %>" />
 
-<div class="card narrow">
-  <h2 class="subtitle">Correct a count</h2>
-  <p class="muted">
-    For damaged copies, a recount, or literature handed back. Use a negative
-    number to remove copies and a positive one to add them.
-  </p>
+  <div class="stock-save">
+    <button type="submit" class="button button--main">Save changes</button>
+  </div>
 
-  <form method="POST" action="/stock/adjust">
-    <input type="hidden" name="_token" value="<%= token %>" />
+  <% groups.forEach(function (g) { %>
+  <section class="card stock-group">
+    <h2 class="subtitle">
+      <a href="/publications/<%= g.publicationId %>"><%= g.name %></a>
+      <% if (g.font === 'large') { %><span class="tag">Large print</span><% } %>
+      <span class="muted"><%= g.language %></span>
+    </h2>
 
-    <label class="label" for="issueId">Issue</label>
-    <select class="input" id="issueId" name="issueId" required>
-      <option value="">Choose…</option>
-      <% rows.forEach(function (r) { %>
-      <option value="<%= r.id %>"><%= r.publication %> (<%= r.language %>) — <%= r.issue %></option>
+    <div class="stock-rows">
+      <% g.issues.forEach(function (i) { %>
+      <div class="stock-row">
+        <label class="stock-row__label" for="s<%= i.id %>"><%= i.issue %></label>
+        <%# The count as it was when the page loaded. The server compares
+            against this and writes only what actually changed, so saving does
+            not undo someone else's work in the meantime. %>
+        <input type="hidden" name="was[<%= i.id %>]" value="<%= i.stock %>" />
+        <input class="input input--tiny" id="s<%= i.id %>" type="number" min="0"
+               name="stock[<%= i.id %>]" value="<%= i.stock %>" />
+      </div>
       <% }) %>
-    </select>
+    </div>
+  </section>
+  <% }) %>
 
-    <label class="label" for="quantity">How many</label>
-    <input class="input input--tiny" id="quantity" name="quantity" type="number" placeholder="-2" required />
-
-    <label class="label" for="reason">Why</label>
-    <input class="input" id="reason" name="reason" placeholder="Water damaged" required />
-
-    <button type="submit" class="button button--plain">Save correction</button>
-  </form>
-</div>
+  <div class="stock-save">
+    <button type="submit" class="button button--main button--big">Save changes</button>
+  </div>
+</form>
 <% } %>
 
 <%- include('../partials/footer') %>

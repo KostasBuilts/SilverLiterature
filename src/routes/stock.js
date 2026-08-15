@@ -1,4 +1,4 @@
-// What is on the shelf, and corrections to it.
+// What is on the shelf. Counts are typed in directly here.
 
 const express = require('express');
 const db = require('./../db');
@@ -10,44 +10,69 @@ router.use(requireLogin);
 
 router.get('/stock', async (req, res, next) => {
   try {
-    // issue_stock does the arithmetic; nothing here keeps its own running total.
     const rows = await db.query(
-      `SELECT i.id, p.name AS publication, p.language, i.label AS issue,
-              ISNULL(st.on_hand, 0) AS onHand
+      `SELECT i.id, i.label AS issue, i.stock,
+              p.id AS publicationId, p.name AS publication, p.language, p.font, p.kind
        FROM publication_issues i
        JOIN publications p ON p.id = i.publication_id
-       LEFT JOIN issue_stock st ON st.issue_id = i.id
        WHERE p.is_active = 1
-       ORDER BY p.name, i.sort_order DESC`
+       ORDER BY p.kind, p.name, p.language, p.font, i.sort_order DESC`
     );
 
-    res.render('stock/list', { title: 'Stock', rows });
+    // Grouped by publication so the page reads like the shelf rather than one
+    // long undifferentiated list.
+    const groups = [];
+    for (const row of rows) {
+      const last = groups[groups.length - 1];
+      if (last && last.publicationId === row.publicationId) {
+        last.issues.push(row);
+      } else {
+        groups.push({
+          publicationId: row.publicationId,
+          name: row.publication,
+          language: row.language,
+          font: row.font,
+          kind: row.kind,
+          issues: [row],
+        });
+      }
+    }
+
+    res.render('stock/list', { title: 'Stock', groups, saved: req.query.saved === '1' });
   } catch (err) {
     next(err);
   }
 });
 
-// Corrections: water damage, a recount, copies handed back. Recorded as their
-// own entries rather than by editing a total, so the reason stays on record.
-router.post('/stock/adjust', async (req, res, next) => {
+/**
+ * Saves the counts typed on the stock page.
+ *
+ * The form sends each issue's original count alongside the new one, and only
+ * rows that actually changed are written. That way, leaving the page open while
+ * someone else makes up a package does not wipe out their change when this is
+ * saved.
+ */
+router.post('/stock', async (req, res, next) => {
   try {
-    const issueId = Number(req.body.issueId);
-    const quantity = Number(req.body.quantity);
-    const reason = (req.body.reason ?? '').trim();
+    const submitted = req.body.stock ?? {};
+    const original = req.body.was ?? {};
 
-    if (!issueId) throw badRequest('Choose an issue.');
-    if (!Number.isInteger(quantity) || quantity === 0) {
-      throw badRequest('Enter how many copies: a negative number to remove, a positive one to add.');
+    const changes = [];
+    for (const [issueId, value] of Object.entries(submitted)) {
+      const stock = Number(value);
+      if (!Number.isInteger(stock) || stock < 0) throw badRequest('Every count must be zero or more.');
+      if (stock !== Number(original[issueId])) changes.push({ issueId: Number(issueId), stock });
     }
-    if (!reason) throw badRequest('Say why.');
 
-    await db.query(
-      `INSERT INTO stock_adjustments (issue_id, quantity, reason, created_by)
-       VALUES (@issueId, @quantity, @reason, @userId)`,
-      { issueId, quantity, reason, userId: req.session.user.id }
-    );
+    if (changes.length > 0) {
+      await db.transaction(async (run) => {
+        for (const change of changes) {
+          await run('UPDATE publication_issues SET stock = @stock WHERE id = @issueId', change);
+        }
+      });
+    }
 
-    res.redirect('/stock');
+    res.redirect('/stock?saved=1');
   } catch (err) {
     next(err);
   }

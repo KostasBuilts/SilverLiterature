@@ -52,9 +52,12 @@
       <tbody>
         <% low.forEach(function (r) { %>
         <tr>
-          <td><%= r.publication %> <span class="muted">(<%= r.language %>)</span></td>
+          <td>
+            <%= r.publication %>
+            <span class="muted">(<%= r.language %><% if (r.font === 'large') { %>, large print<% } %>)</span>
+          </td>
           <td><%= r.issue %></td>
-          <td class="right <%= r.onHand <= 0 ? 'out' : '' %>"><%= r.onHand %> left</td>
+          <td class="right"><%= r.stock %> left</td>
         </tr>
         <% }) %>
       </tbody>

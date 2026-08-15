@@ -1,0 +1,44 @@
+<%- include('../partials/header') %>
+
+<h1 class="title">New user</h1>
+
+<div class="card narrow">
+  <% if (error) { %>
+  <p class="alert alert--bad" role="alert">⚠ <%= error %></p>
+  <% } %>
+
+  <form method="POST" action="/users">
+    <input type="hidden" name="_token" value="<%= token %>" />
+
+    <label class="label" for="fullName">Full name</label>
+    <input class="input" id="fullName" name="fullName" value="<%= values.fullName || '' %>" required autofocus />
+
+    <label class="label" for="username">Username</label>
+    <input class="input" id="username" name="username" value="<%= values.username || '' %>"
+           autocapitalize="none" required />
+
+    <label class="label" for="role">Role</label>
+    <select class="input" id="role" name="role" required>
+      <option value="assistant" <%= values.role === 'assistant' ? 'selected' : '' %>>
+        Assistant — households, publications, stock, packages
+      </option>
+      <option value="admin" <%= values.role === 'admin' ? 'selected' : '' %>>
+        Administrator — everything, including users
+      </option>
+    </select>
+
+    <label class="label" for="password">Password</label>
+    <input class="input" id="password" name="password" type="password"
+           autocomplete="new-password" minlength="<%= minPassword %>" required />
+    <p class="muted">At least <%= minPassword %> characters.</p>
+
+    <label class="label" for="confirm">Confirm password</label>
+    <input class="input" id="confirm" name="confirm" type="password"
+           autocomplete="new-password" required />
+
+    <button type="submit" class="button button--main">Create user</button>
+    <a class="button button--plain" href="/users">Cancel</a>
+  </form>
+</div>
+
+<%- include('../partials/footer') %>

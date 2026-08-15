@@ -17,8 +17,10 @@
         <a href="/">Home</a>
         <a href="/households">Households</a>
         <a href="/publications">Publications</a>
-        <a href="/shipments">Shipments</a>
         <a href="/stock">Stock</a>
+        <% if (locals.user.role === 'admin') { %>
+        <a href="/users">Users</a>
+        <% } %>
       </nav>
 
       <form method="POST" action="/logout" class="header__out">

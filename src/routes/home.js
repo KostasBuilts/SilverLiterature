@@ -20,15 +20,15 @@ router.get('/', requireLogin, async (req, res, next) => {
          ORDER BY p.prepared_at`
       ),
 
-      // Issues that have arrived at some point but are nearly gone.
+      // Issues down to their last couple of copies. Issues never stocked at all
+      // are left out: they are not running low, they simply have not arrived.
       db.query(
-        `SELECT TOP 10 pub.name AS publication, pub.language, i.label AS issue, st.on_hand AS onHand
+        `SELECT TOP 10 pub.name AS publication, pub.language, pub.font, i.label AS issue, i.stock
          FROM publication_issues i
          JOIN publications pub ON pub.id = i.publication_id
-         JOIN issue_stock st ON st.issue_id = i.id
-         WHERE st.on_hand <= 2
-           AND EXISTS (SELECT 1 FROM shipment_items si WHERE si.issue_id = i.id)
-         ORDER BY st.on_hand, pub.name`
+         WHERE pub.is_active = 1
+           AND i.stock BETWEEN 1 AND 2
+         ORDER BY i.stock, pub.name`
       ),
     ]);
 

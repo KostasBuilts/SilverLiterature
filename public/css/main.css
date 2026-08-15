@@ -233,6 +233,12 @@ body {
   border-color: #bcd6f5;
 }
 
+.alert--good {
+  color: #1c5f34;
+  background: #e7f5ec;
+  border-color: #b8e0c6;
+}
+
 .stack {
   overflow-x: auto;
   padding: 1rem;
@@ -508,4 +514,74 @@ body {
   .pick__state {
     grid-column: 2;
   }
+}
+
+/* --- the stock page --- */
+
+.stock-group {
+  margin-bottom: 1rem;
+}
+
+.stock-group .subtitle a {
+  color: inherit;
+}
+
+/* Issues wrap into columns, so a publication with a year of months stays a
+   compact block rather than a long scroll. */
+.stock-rows {
+  display: grid;
+  gap: 0.5rem 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.stock-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.stock-row__label {
+  font-weight: 600;
+}
+
+.stock-row .input {
+  margin-bottom: 0;
+}
+
+/* The save button follows you down a long page, so a count changed near the
+   bottom does not need a scroll back up to keep. */
+.stock-save {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0.75rem 0;
+  margin-bottom: 0.5rem;
+  background: var(--page);
+}
+
+/* --- users --- */
+
+.row--off {
+  opacity: 0.6;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.inline-block {
+  display: inline-block;
+}
+
+.nowrap a,
+.nowrap .link-button {
+  margin-left: 0.75rem;
+}
+
+/* A disabled control should look unavailable rather than merely inert. */
+.input:disabled {
+  background: var(--page);
+  color: var(--muted);
 }
