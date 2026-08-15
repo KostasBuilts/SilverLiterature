@@ -1,0 +1,30 @@
+<%- include('../partials/header') %>
+
+<h1 class="title"><%= household.id ? 'Edit household' : 'New household' %></h1>
+
+<div class="card narrow">
+  <% if (error) { %>
+  <p class="alert alert--bad" role="alert">⚠ <%= error %></p>
+  <% } %>
+
+  <form method="POST" action="<%= household.id ? '/households/' + household.id : '/households' %>">
+    <input type="hidden" name="_token" value="<%= token %>" />
+
+    <label class="label" for="name">Name</label>
+    <input class="input" id="name" name="name" value="<%= household.name || '' %>" required autofocus />
+
+    <label class="label" for="address">Address</label>
+    <input class="input" id="address" name="address" value="<%= household.address || '' %>" />
+
+    <label class="label" for="phone">Phone</label>
+    <input class="input" id="phone" name="phone" value="<%= household.phone || '' %>" />
+
+    <label class="label" for="notes">Notes</label>
+    <textarea class="input" id="notes" name="notes" rows="3"><%= household.notes || '' %></textarea>
+
+    <button type="submit" class="button button--main">Save</button>
+    <a class="button button--plain" href="<%= household.id ? '/households/' + household.id : '/households' %>">Cancel</a>
+  </form>
+</div>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,25 @@
+<%- include('../partials/header') %>
+
+<div class="bar">
+  <h1 class="title">Shipments</h1>
+  <a class="button button--main" href="/shipments/new">Record a shipment</a>
+</div>
+
+<% if (shipments.length === 0) { %>
+<p class="empty">Nothing recorded yet. Record a shipment to put literature into stock.</p>
+<% } else { %>
+<table class="table">
+  <thead><tr><th>Arrived</th><th>Recorded by</th><th class="right">Copies</th></tr></thead>
+  <tbody>
+    <% shipments.forEach(function (s) { %>
+    <tr>
+      <td><a href="/shipments/<%= s.id %>"><%= s.receivedDate.toISOString().slice(0, 10) %></a></td>
+      <td><%= s.receivedBy %></td>
+      <td class="right"><%= s.copies %></td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } %>
+
+<%- include('../partials/footer') %>

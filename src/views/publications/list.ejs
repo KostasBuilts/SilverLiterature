@@ -1,0 +1,26 @@
+<%- include('../partials/header') %>
+
+<div class="bar">
+  <h1 class="title">Publications</h1>
+  <a class="button button--main" href="/publications/new">Add publication</a>
+</div>
+
+<% if (publications.length === 0) { %>
+<p class="empty">No publications yet. Add the ones your congregation receives.</p>
+<% } else { %>
+<table class="table">
+  <thead><tr><th>Name</th><th>Language</th><th>Kind</th><th>Issues</th></tr></thead>
+  <tbody>
+    <% publications.forEach(function (p) { %>
+    <tr>
+      <td><a href="/publications/<%= p.id %>"><%= p.name %></a></td>
+      <td><%= p.language %></td>
+      <td><%= p.kind %><% if (p.isPeriodical) { %> <span class="muted">· monthly</span><% } %></td>
+      <td><%= p.issues %></td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } %>
+
+<%- include('../partials/footer') %>

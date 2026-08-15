@@ -1,0 +1,225 @@
+// Households: who receives literature, and what they expect each month.
+
+const express = require('express');
+const db = require('./../db');
+const due = require('./../due');
+const { requireLogin } = require('./../auth');
+const { badRequest, notFound } = require('./../errors');
+
+const router = express.Router();
+router.use(requireLogin);
+
+router.get('/households', async (req, res, next) => {
+  try {
+    const households = await db.query(
+      `SELECT h.id, h.name, h.phone,
+              (SELECT COUNT(*) FROM standing_orders s
+               WHERE s.household_id = h.id AND s.is_active = 1) AS orders
+       FROM households h
+       WHERE h.is_active = 1
+       ORDER BY h.name`
+    );
+    res.render('households/list', { title: 'Households', households });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/households/new', (req, res) => {
+  res.render('households/form', { title: 'New household', household: {}, error: null });
+});
+
+router.post('/households', async (req, res, next) => {
+  try {
+    const fields = readForm(req.body);
+    const [row] = await db.query(
+      `INSERT INTO households (name, address, phone, notes)
+       OUTPUT inserted.id
+       VALUES (@name, @address, @phone, @notes)`,
+      fields
+    );
+    res.redirect(`/households/${row.id}`);
+  } catch (err) {
+    if (err.status === 400) {
+      return res.status(400).render('households/form', {
+        title: 'New household',
+        household: req.body,
+        error: err.message,
+      });
+    }
+    next(err);
+  }
+});
+
+router.get('/households/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+
+    const [household] = await db.query('SELECT * FROM households WHERE id = @id', { id });
+    if (!household) throw notFound('No such household.');
+
+    const [publishers, orders, packages, dueNow, publications] = await Promise.all([
+      db.query('SELECT id, name FROM publishers WHERE household_id = @id AND is_active = 1 ORDER BY name', { id }),
+      db.query(
+        `SELECT s.id, s.quantity, p.name, p.language
+         FROM standing_orders s
+         JOIN publications p ON p.id = s.publication_id
+         WHERE s.household_id = @id AND s.is_active = 1
+         ORDER BY p.name`,
+        { id }
+      ),
+      db.query(
+        `SELECT TOP 20 id, status, prepared_at AS preparedAt, closed_at AS closedAt
+         FROM packages WHERE household_id = @id ORDER BY prepared_at DESC`,
+        { id }
+      ),
+      due.forHousehold(id),
+      // Only publications this household has not already got an order for.
+      db.query(
+        `SELECT p.id, p.name, p.language FROM publications p
+         WHERE p.is_active = 1
+           AND NOT EXISTS (SELECT 1 FROM standing_orders s
+                           WHERE s.publication_id = p.id AND s.household_id = @id AND s.is_active = 1)
+         ORDER BY p.name`,
+        { id }
+      ),
+    ]);
+
+    const [open] = await db.query(
+      `SELECT TOP 1 id FROM packages WHERE household_id = @id AND status = 'prepared'`,
+      { id }
+    );
+
+    res.render('households/detail', {
+      title: household.name,
+      household,
+      publishers,
+      orders,
+      packages,
+      due: dueNow,
+      publications,
+      openPackageId: open?.id ?? null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/households/:id/edit', async (req, res, next) => {
+  try {
+    const [household] = await db.query('SELECT * FROM households WHERE id = @id', { id: Number(req.params.id) });
+    if (!household) throw notFound('No such household.');
+    res.render('households/form', { title: `Edit ${household.name}`, household, error: null });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/households/:id', async (req, res, next) => {
+  const id = Number(req.params.id);
+  try {
+    const fields = readForm(req.body);
+    await db.query(
+      `UPDATE households SET name = @name, address = @address, phone = @phone, notes = @notes
+       WHERE id = @id`,
+      { ...fields, id }
+    );
+    res.redirect(`/households/${id}`);
+  } catch (err) {
+    if (err.status === 400) {
+      return res.status(400).render('households/form', {
+        title: 'Edit household',
+        household: { ...req.body, id },
+        error: err.message,
+      });
+    }
+    next(err);
+  }
+});
+
+// Households are switched off rather than deleted, so their delivery history
+// stays intact.
+router.post('/households/:id/deactivate', async (req, res, next) => {
+  try {
+    await db.query('UPDATE households SET is_active = 0 WHERE id = @id', { id: Number(req.params.id) });
+    res.redirect('/households');
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- people in the household ---
+
+router.post('/households/:id/publishers', async (req, res, next) => {
+  const id = Number(req.params.id);
+  try {
+    const name = (req.body.name ?? '').trim();
+    if (!name) throw badRequest('Enter a name.');
+    await db.query('INSERT INTO publishers (household_id, name) VALUES (@id, @name)', { id, name });
+    res.redirect(`/households/${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/publishers/:id/remove', async (req, res, next) => {
+  try {
+    const [row] = await db.query(
+      `UPDATE publishers SET is_active = 0 OUTPUT inserted.household_id AS householdId WHERE id = @id`,
+      { id: Number(req.params.id) }
+    );
+    res.redirect(`/households/${row?.householdId ?? ''}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- standing orders ---
+
+router.post('/households/:id/orders', async (req, res, next) => {
+  const id = Number(req.params.id);
+  try {
+    const publicationId = Number(req.body.publicationId);
+    const quantity = Number(req.body.quantity);
+    if (!publicationId) throw badRequest('Choose a publication.');
+    if (!Number.isInteger(quantity) || quantity < 1) throw badRequest('Quantity must be 1 or more.');
+
+    await db.query(
+      `INSERT INTO standing_orders (household_id, publication_id, quantity)
+       VALUES (@id, @publicationId, @quantity)`,
+      { id, publicationId, quantity }
+    );
+    res.redirect(`/households/${id}`);
+  } catch (err) {
+    // The database refuses a second active order for the same publication.
+    if (err.number === 2601 || err.number === 2627) {
+      return next(badRequest('That publication is already on this household’s list.'));
+    }
+    next(err);
+  }
+});
+
+router.post('/orders/:id/remove', async (req, res, next) => {
+  try {
+    const [row] = await db.query(
+      `UPDATE standing_orders SET is_active = 0 OUTPUT inserted.household_id AS householdId WHERE id = @id`,
+      { id: Number(req.params.id) }
+    );
+    res.redirect(`/households/${row?.householdId ?? ''}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+function readForm(body) {
+  const name = (body.name ?? '').trim();
+  if (!name) throw badRequest('Enter a household name.');
+  return {
+    name,
+    address: (body.address ?? '').trim() || null,
+    phone: (body.phone ?? '').trim() || null,
+    notes: (body.notes ?? '').trim() || null,
+  };
+}
+
+module.exports = router;

@@ -1,0 +1,122 @@
+<%- include('../partials/header') %>
+
+<div class="bar">
+  <h1 class="title"><%= household.name %></h1>
+  <div>
+    <a class="button button--plain" href="/households/<%= household.id %>/edit">Edit</a>
+    <% if (openPackageId) { %>
+    <a class="button button--main" href="/packages/<%= openPackageId %>">Package waiting</a>
+    <% } else { %>
+    <a class="button button--main" href="/households/<%= household.id %>/prepare">Prepare package</a>
+    <% } %>
+  </div>
+</div>
+
+<p class="muted">
+  <%= household.address || 'No address' %> · <%= household.phone || 'No phone' %>
+</p>
+<% if (household.notes) { %><p><%= household.notes %></p><% } %>
+
+<div class="columns">
+  <section class="card">
+    <h2 class="subtitle">Due next</h2>
+    <% if (due.length === 0) { %>
+    <p class="muted">No standing orders yet.</p>
+    <% } else { %>
+    <table class="table">
+      <tbody>
+        <% due.forEach(function (d) { %>
+        <tr>
+          <td><%= d.publication %> <span class="muted">(<%= d.language %>)</span></td>
+          <td>
+            <% if (d.issueId) { %>
+              <%= d.issueLabel %>
+              <% if (d.onHand < d.quantity) { %>
+              <span class="tag tag--bad">✕ only <%= d.onHand %> left</span>
+              <% } %>
+            <% } else { %>
+              <span class="muted">Up to date</span>
+            <% } %>
+          </td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2 class="subtitle">Standing orders</h2>
+    <% orders.forEach(function (o) { %>
+    <div class="row">
+      <span><%= o.name %> <span class="muted">(<%= o.language %>)</span> × <%= o.quantity %></span>
+      <form method="POST" action="/orders/<%= o.id %>/remove">
+        <input type="hidden" name="_token" value="<%= token %>" />
+        <button class="link-button" type="submit">Remove</button>
+      </form>
+    </div>
+    <% }) %>
+
+    <% if (publications.length > 0) { %>
+    <form method="POST" action="/households/<%= household.id %>/orders" class="inline-form">
+      <input type="hidden" name="_token" value="<%= token %>" />
+      <label class="sr-only" for="publicationId">Publication</label>
+      <select class="input" id="publicationId" name="publicationId" required>
+        <option value="">Add a publication…</option>
+        <% publications.forEach(function (p) { %>
+        <option value="<%= p.id %>"><%= p.name %> (<%= p.language %>)</option>
+        <% }) %>
+      </select>
+      <label class="sr-only" for="quantity">Quantity</label>
+      <input class="input input--tiny" id="quantity" name="quantity" type="number" value="1" min="1" required />
+      <button class="button button--plain" type="submit">Add</button>
+    </form>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2 class="subtitle">People</h2>
+    <% publishers.forEach(function (p) { %>
+    <div class="row">
+      <span><%= p.name %></span>
+      <form method="POST" action="/publishers/<%= p.id %>/remove">
+        <input type="hidden" name="_token" value="<%= token %>" />
+        <button class="link-button" type="submit">Remove</button>
+      </form>
+    </div>
+    <% }) %>
+
+    <form method="POST" action="/households/<%= household.id %>/publishers" class="inline-form">
+      <input type="hidden" name="_token" value="<%= token %>" />
+      <label class="sr-only" for="publisher-name">Name</label>
+      <input class="input" id="publisher-name" name="name" placeholder="Add a name…" required />
+      <button class="button button--plain" type="submit">Add</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2 class="subtitle">Recent packages</h2>
+    <% if (packages.length === 0) { %>
+    <p class="muted">Nothing yet.</p>
+    <% } else { %>
+    <table class="table">
+      <tbody>
+        <% packages.forEach(function (p) { %>
+        <tr>
+          <td><a href="/packages/<%= p.id %>"><%= p.preparedAt.toISOString().slice(0, 10) %></a></td>
+          <td><%- include('../partials/status', { status: p.status }) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </section>
+</div>
+
+<form method="POST" action="/households/<%= household.id %>/deactivate" class="danger-zone">
+  <input type="hidden" name="_token" value="<%= token %>" />
+  <button class="link-button" type="submit">Deactivate this household</button>
+  <span class="muted">It stops appearing in lists, but its history is kept.</span>
+</form>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,39 @@
+<%- include('../partials/header') %>
+
+<h1 class="title">New publication</h1>
+
+<div class="card narrow">
+  <% if (error) { %>
+  <p class="alert alert--bad" role="alert">⚠ <%= error %></p>
+  <% } %>
+
+  <form method="POST" action="/publications">
+    <input type="hidden" name="_token" value="<%= token %>" />
+
+    <label class="label" for="name">Name</label>
+    <input class="input" id="name" name="name" value="<%= publication.name || '' %>"
+           placeholder="Watchtower Study Edition" required autofocus />
+
+    <label class="label" for="language">Language</label>
+    <input class="input" id="language" name="language" value="<%= publication.language || '' %>"
+           placeholder="English" required />
+
+    <label class="label" for="kind">Kind</label>
+    <input class="input" id="kind" name="kind" value="<%= publication.kind || '' %>"
+           placeholder="Watchtower, Workbook, Brochure, Book" required />
+
+    <label class="check">
+      <input type="checkbox" name="isPeriodical" <%= publication.isPeriodical ? 'checked' : '' %> />
+      Issued monthly
+    </label>
+    <p class="muted">
+      Tick this for something like the Watchtower or the Workbook, where a new
+      issue arrives each month. Leave it clear for a book or brochure.
+    </p>
+
+    <button type="submit" class="button button--main">Save</button>
+    <a class="button button--plain" href="/publications">Cancel</a>
+  </form>
+</div>
+
+<%- include('../partials/footer') %>

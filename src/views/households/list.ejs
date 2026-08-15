@@ -1,0 +1,28 @@
+<%- include('../partials/header') %>
+
+<div class="bar">
+  <h1 class="title">Households</h1>
+  <a class="button button--main" href="/households/new">Add household</a>
+</div>
+
+<% if (households.length === 0) { %>
+<p class="empty">No households yet. Add the first one to get started.</p>
+<% } else { %>
+<table class="table">
+  <thead>
+    <tr><th>Name</th><th>Phone</th><th>Standing orders</th><th></th></tr>
+  </thead>
+  <tbody>
+    <% households.forEach(function (h) { %>
+    <tr>
+      <td><a href="/households/<%= h.id %>"><%= h.name %></a></td>
+      <td><%= h.phone || '—' %></td>
+      <td><%= h.orders %></td>
+      <td class="right"><a href="/households/<%= h.id %>/prepare">Prepare package</a></td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+<% } %>
+
+<%- include('../partials/footer') %>

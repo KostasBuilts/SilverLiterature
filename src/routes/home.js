@@ -1,25 +1,38 @@
-// The home screen: what needs doing today.
-//
-// The real list — households whose next issue is due — needs standing orders
-// and delivery history, which are the next things to build. For now this shows
-// the counts we can already answer, so the page is honest about what exists.
+// The home screen: who needs a package today.
 
 const express = require('express');
 const db = require('./../db');
-const auth = require('./../auth');
+const due = require('./../due');
+const { requireLogin } = require('./../auth');
 
 const router = express.Router();
 
-router.get('/', auth.requireLogin, async (req, res, next) => {
+router.get('/', requireLogin, async (req, res, next) => {
   try {
-    const [counts] = await db.query(`
-      SELECT
-        (SELECT COUNT(*) FROM households WHERE is_active = 1)   AS households,
-        (SELECT COUNT(*) FROM publications WHERE is_active = 1) AS publications,
-        (SELECT COUNT(*) FROM packages WHERE status = 'prepared') AS waiting
-    `);
+    const [needing, waiting, low] = await Promise.all([
+      due.householdsNeedingPackages(),
 
-    res.render('home', { title: 'Home', counts });
+      db.query(
+        `SELECT p.id, h.name, p.prepared_at AS preparedAt
+         FROM packages p
+         JOIN households h ON h.id = p.household_id
+         WHERE p.status = 'prepared'
+         ORDER BY p.prepared_at`
+      ),
+
+      // Issues that have arrived at some point but are nearly gone.
+      db.query(
+        `SELECT TOP 10 pub.name AS publication, pub.language, i.label AS issue, st.on_hand AS onHand
+         FROM publication_issues i
+         JOIN publications pub ON pub.id = i.publication_id
+         JOIN issue_stock st ON st.issue_id = i.id
+         WHERE st.on_hand <= 2
+           AND EXISTS (SELECT 1 FROM shipment_items si WHERE si.issue_id = i.id)
+         ORDER BY st.on_hand, pub.name`
+      ),
+    ]);
+
+    res.render('home', { title: 'Home', needing, waiting, low });
   } catch (err) {
     next(err);
   }
