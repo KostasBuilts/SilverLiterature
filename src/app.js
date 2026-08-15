@@ -44,8 +44,10 @@ app.use(
 // database lookup.
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Read submitted forms. Small limit: nothing here submits bulk data.
-app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+// Read submitted forms. `extended` lets a form send grouped fields such as
+// quantity[12], which the package screen uses to tie a quantity to its issue.
+// The size limit is small because nothing here submits bulk data.
+app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 
 app.use(
   session({
@@ -74,6 +76,11 @@ app.use((req, res, next) => {
 
 app.use(require('./routes/auth'));
 app.use(require('./routes/home'));
+app.use(require('./routes/households'));
+app.use(require('./routes/publications'));
+app.use(require('./routes/shipments'));
+app.use(require('./routes/packages'));
+app.use(require('./routes/stock'));
 
 app.use(missing);
 app.use(onError);

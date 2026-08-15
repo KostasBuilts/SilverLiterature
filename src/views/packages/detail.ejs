@@ -1,0 +1,62 @@
+<%- include('../partials/header') %>
+
+<div class="bar">
+  <h1 class="title">Package for <%= pkg.householdName %></h1>
+  <%- include('../partials/status', { status: pkg.status }) %>
+</div>
+
+<p class="muted">
+  Prepared by <%= pkg.preparedBy %> on <%= pkg.prepared_at.toISOString().slice(0, 10) %>
+  <% if (pkg.closed_at) { %> · closed <%= pkg.closed_at.toISOString().slice(0, 10) %><% } %>
+</p>
+
+<% if (pkg.failure_reason) { %>
+<p class="alert alert--bad">⚠ <%= pkg.failure_reason %></p>
+<% } %>
+
+<div class="card">
+  <table class="table">
+    <thead><tr><th>Publication</th><th>Issue</th><th class="right">Copies</th></tr></thead>
+    <tbody>
+      <% items.forEach(function (i) { %>
+      <tr>
+        <td><%= i.publication %> <span class="muted">(<%= i.language %>)</span></td>
+        <td><%= i.issue %></td>
+        <td class="right"><%= i.quantity %></td>
+      </tr>
+      <% }) %>
+    </tbody>
+  </table>
+</div>
+
+<% if (pkg.status === 'prepared') { %>
+<div class="card">
+  <h2 class="subtitle">What happened?</h2>
+
+  <div class="actions">
+    <form method="POST" action="/packages/<%= pkg.id %>/delivered">
+      <input type="hidden" name="_token" value="<%= token %>" />
+      <button class="button button--main button--big" type="submit">✓ Delivered</button>
+    </form>
+
+    <form method="POST" action="/packages/<%= pkg.id %>/failed" class="inline-form">
+      <input type="hidden" name="_token" value="<%= token %>" />
+      <label class="sr-only" for="reason">Reason</label>
+      <input class="input" id="reason" name="reason" placeholder="Nobody home…" required />
+      <button class="button button--plain" type="submit">✕ Could not deliver</button>
+    </form>
+  </div>
+
+  <hr class="rule" />
+
+  <form method="POST" action="/packages/<%= pkg.id %>/cancelled">
+    <input type="hidden" name="_token" value="<%= token %>" />
+    <button class="link-button" type="submit">Cancel this package</button>
+    <span class="muted">Puts the literature back on the shelf.</span>
+  </form>
+</div>
+<% } %>
+
+<p><a href="/households/<%= pkg.household_id %>">Back to <%= pkg.householdName %></a></p>
+
+<%- include('../partials/footer') %>

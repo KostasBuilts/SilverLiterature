@@ -1,0 +1,11 @@
+<%# A package's status. Each carries a symbol as well as a colour, so it still
+    reads correctly on a poor screen or to someone who cannot tell them apart. %>
+<% if (status === 'prepared') { %>
+<span class="tag tag--wait">◷ Waiting</span>
+<% } else if (status === 'delivered') { %>
+<span class="tag tag--good">✓ Delivered</span>
+<% } else if (status === 'failed') { %>
+<span class="tag tag--bad">✕ Not delivered</span>
+<% } else { %>
+<span class="tag">⊘ Cancelled</span>
+<% } %>

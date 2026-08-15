@@ -1,0 +1,87 @@
+<%- include('../partials/header') %>
+
+<h1 class="title">Prepare package</h1>
+<p class="muted"><%= household.name %></p>
+
+<%
+  // A row can only be picked if something is due and there are enough copies.
+  var ready = items.filter(function (i) { return i.issueId && i.onHand >= i.quantity; });
+%>
+
+<% if (items.length === 0) { %>
+<p class="empty">
+  This household has no standing orders yet.
+  <a href="/households/<%= household.id %>">Add one first.</a>
+</p>
+<% } else { %>
+
+<form method="POST" action="/households/<%= household.id %>/prepare">
+  <input type="hidden" name="_token" value="<%= token %>" />
+
+  <div class="pick">
+    <% items.forEach(function (item) { %>
+    <%
+      var nothingDue = !item.issueId;
+      var short = item.issueId && item.onHand < item.quantity;
+      var pickable = !nothingDue && !short;
+    %>
+    <div class="pick__row <%= pickable ? '' : 'pick__row--off' %>">
+      <div class="pick__check">
+        <% if (pickable) { %>
+        <input type="checkbox" id="i<%= item.issueId %>" name="include" value="<%= item.issueId %>" checked />
+        <% } %>
+      </div>
+
+      <div class="pick__what">
+        <label class="pick__name" <% if (pickable) { %>for="i<%= item.issueId %>"<% } %>>
+          <%= item.publication %>
+        </label>
+        <div class="muted"><%= item.language %></div>
+      </div>
+
+      <div class="pick__issue">
+        <% if (nothingDue) { %>
+          <span class="muted">Up to date</span>
+        <% } else { %>
+          <strong><%= item.issueLabel %></strong>
+        <% } %>
+      </div>
+
+      <div class="pick__qty">
+        <% if (pickable) { %>
+        <label class="sr-only" for="q<%= item.issueId %>">Quantity</label>
+        <input class="input input--tiny" id="q<%= item.issueId %>" type="number"
+               name="quantity[<%= item.issueId %>]" value="<%= item.quantity %>"
+               min="1" max="<%= item.onHand %>" />
+        <% } %>
+      </div>
+
+      <div class="pick__state">
+        <% if (nothingDue) { %>
+          <span class="tag">— Nothing due</span>
+        <% } else if (short) { %>
+          <span class="tag tag--bad">✕ Only <%= item.onHand %> in stock, need <%= item.quantity %></span>
+        <% } else { %>
+          <span class="tag tag--good">✓ In stock (<%= item.onHand %>)</span>
+        <% } %>
+      </div>
+    </div>
+    <% }) %>
+  </div>
+
+  <div class="pick__go">
+    <% if (ready.length === 0) { %>
+    <p class="muted">Nothing can be prepared right now.</p>
+    <button class="button button--main button--big" type="submit" disabled>Prepare package</button>
+    <% } else { %>
+    <button class="button button--main button--big" type="submit">
+      Prepare package (<%= ready.length %> item<%= ready.length === 1 ? '' : 's' %>)
+    </button>
+    <% } %>
+    <a class="button button--plain" href="/households/<%= household.id %>">Cancel</a>
+  </div>
+</form>
+
+<% } %>
+
+<%- include('../partials/footer') %>

@@ -1,25 +1,66 @@
 <%- include('partials/header') %>
 
-<h1 class="title">Home</h1>
+<h1 class="title">Today</h1>
 
-<p class="alert alert--info">
-  Signing in and the database are working. Households, publications and package
-  preparation are the next pieces to build.
-</p>
+<div class="columns">
+  <section class="card">
+    <h2 class="subtitle">Needs a package</h2>
 
-<div class="cards">
-  <div class="card">
-    <p class="card__number"><%= counts.households %></p>
-    <p class="card__label">Households</p>
-  </div>
-  <div class="card">
-    <p class="card__number"><%= counts.publications %></p>
-    <p class="card__label">Publications</p>
-  </div>
-  <div class="card">
-    <p class="card__number"><%= counts.waiting %></p>
-    <p class="card__label">Packages waiting to be delivered</p>
-  </div>
+    <% if (needing.length === 0) { %>
+    <p class="muted">Nobody is waiting. Everyone is up to date with what has arrived.</p>
+    <% } else { %>
+    <table class="table">
+      <tbody>
+        <% needing.forEach(function (h) { %>
+        <tr>
+          <td><a href="/households/<%= h.id %>"><%= h.name %></a></td>
+          <td class="muted"><%= h.dueCount %> item<%= h.dueCount === 1 ? '' : 's' %></td>
+          <td class="right"><a href="/households/<%= h.id %>/prepare">Prepare</a></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2 class="subtitle">Made up, not yet delivered</h2>
+
+    <% if (waiting.length === 0) { %>
+    <p class="muted">Nothing waiting.</p>
+    <% } else { %>
+    <table class="table">
+      <tbody>
+        <% waiting.forEach(function (p) { %>
+        <tr>
+          <td><a href="/packages/<%= p.id %>"><%= p.name %></a></td>
+          <td class="muted right"><%= p.preparedAt.toISOString().slice(0, 10) %></td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2 class="subtitle">Running low</h2>
+
+    <% if (low.length === 0) { %>
+    <p class="muted">Nothing is running short.</p>
+    <% } else { %>
+    <table class="table">
+      <tbody>
+        <% low.forEach(function (r) { %>
+        <tr>
+          <td><%= r.publication %> <span class="muted">(<%= r.language %>)</span></td>
+          <td><%= r.issue %></td>
+          <td class="right <%= r.onHand <= 0 ? 'out' : '' %>"><%= r.onHand %> left</td>
+        </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </section>
 </div>
 
 <%- include('partials/footer') %>

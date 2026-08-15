@@ -1,0 +1,66 @@
+<%- include('../partials/header') %>
+
+<h1 class="title">Record a shipment</h1>
+
+<div class="card">
+  <% if (error) { %>
+  <p class="alert alert--bad" role="alert">⚠ <%= error %></p>
+  <% } %>
+
+  <% if (issues.length === 0) { %>
+  <p class="empty">
+    There are no publications to receive yet.
+    <a href="/publications/new">Add a publication first.</a>
+  </p>
+  <% } else { %>
+
+  <form method="POST" action="/shipments">
+    <input type="hidden" name="_token" value="<%= token %>" />
+
+    <label class="label" for="receivedDate">Date it arrived</label>
+    <input class="input input--date" id="receivedDate" name="receivedDate" type="date"
+           value="<%= today %>" required />
+
+    <h2 class="subtitle">What was in it</h2>
+
+    <table class="table" id="lines">
+      <thead><tr><th>Publication and issue</th><th class="right">Copies</th></tr></thead>
+      <tbody>
+        <%# Four blank rows to start. "Add another row" copies the last one.
+            Leaving rows empty is fine — they are ignored. %>
+        <% for (var n = 0; n < 4; n++) { %>
+        <tr>
+          <td>
+            <label class="sr-only" for="issue<%= n %>">Publication and issue</label>
+            <select class="input" id="issue<%= n %>" name="issueId">
+              <option value="">—</option>
+              <% issues.forEach(function (i) { %>
+              <option value="<%= i.id %>"><%= i.label %></option>
+              <% }) %>
+            </select>
+          </td>
+          <td class="right">
+            <label class="sr-only" for="qty<%= n %>">Copies</label>
+            <input class="input input--tiny" id="qty<%= n %>" name="quantity" type="number" min="1" />
+          </td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table>
+
+    <button class="button button--plain" type="button" id="add-row">Add another row</button>
+
+    <label class="label" for="notes">Notes</label>
+    <input class="input" id="notes" name="notes" />
+
+    <button type="submit" class="button button--main button--big">Save shipment</button>
+    <a class="button button--plain" href="/shipments">Cancel</a>
+  </form>
+  <% } %>
+</div>
+
+<%# Kept in a file rather than written inline, because the security policy in
+    app.js blocks scripts embedded in a page. %>
+<script src="/js/shipment-rows.js"></script>
+
+<%- include('../partials/footer') %>
