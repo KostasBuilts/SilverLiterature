@@ -1,226 +1,184 @@
-/* SilverLiterature — global stylesheet.
-   Design language and rationale: docs/05_UI_UX_Guidelines.md.
-   Operational software: large targets, high contrast, no decorative motion. */
+/* SilverLiterature — one stylesheet for the whole app.
+   Built for a tablet at the literature counter: large targets, plain colours,
+   nothing that moves. */
 
 :root {
-  --color-primary: #1552b0;
-  --color-primary-dark: #103f88;
-  --color-success: #1c7a3e;
-  --color-warning: #9a6200;
-  --color-danger: #b3261e;
-
-  --color-text: #1a1c1f;
-  --color-text-muted: #5a6069;
-  --color-surface: #ffffff;
-  --color-background: #f2f4f7;
-  --color-border: #d3d8de;
-
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2rem;
-
+  --blue: #1552b0;
+  --blue-dark: #103f88;
+  --text: #1a1c1f;
+  --muted: #5a6069;
+  --line: #d3d8de;
+  --page: #f2f4f7;
+  --white: #fff;
   --radius: 6px;
-
-  /* System fonts only: nothing to download, so text renders instantly even on
-     a slow stockroom network. */
-  --font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-*,
-*::before,
-*::after {
+* {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  font-family: var(--font-stack);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
   font-size: 16px;
   line-height: 1.5;
-  color: var(--color-text);
-  background: var(--color-background);
+  color: var(--text);
+  background: var(--page);
 }
 
-/* ---------- Header ---------- */
+/* --- header --- */
 
-.app-header {
+.header {
   display: flex;
   align-items: center;
-  gap: var(--space-lg);
+  gap: 1.5rem;
   flex-wrap: wrap;
-  padding: var(--space-md) var(--space-lg);
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-border);
+  padding: 1rem 1.5rem;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
 }
 
-.app-header__brand {
-  font-size: 1.125rem;
+.header__brand {
   font-weight: 700;
-  color: var(--color-primary);
+  font-size: 1.125rem;
+  color: var(--blue);
   text-decoration: none;
 }
 
-.app-header__nav {
+.header__nav {
   display: flex;
-  gap: var(--space-md);
-  flex-wrap: wrap;
+  gap: 0.5rem;
   flex: 1;
+  flex-wrap: wrap;
 }
 
-.app-header__nav a {
-  padding: var(--space-sm) var(--space-md);
-  color: var(--color-text);
+.header__nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px; /* comfortable to tap without aiming */
+  padding: 0 0.75rem;
+  color: var(--text);
   text-decoration: none;
   border-radius: var(--radius);
-  /* Comfortably tappable on a tablet without precise aim. */
-  min-height: 44px;
+}
+
+.header__nav a:hover {
+  background: var(--page);
+}
+
+.header__out {
   display: flex;
   align-items: center;
-}
-
-.app-header__nav a:hover,
-.app-header__nav a:focus-visible {
-  background: var(--color-background);
-}
-
-.app-header__user {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-}
-
-.app-header__name {
-  color: var(--color-text-muted);
+  gap: 0.75rem;
+  color: var(--muted);
   font-size: 0.9375rem;
 }
 
-/* ---------- Layout ---------- */
+/* --- layout --- */
 
-.app-main {
-  padding: var(--space-lg);
-}
-
-.page {
-  max-width: 1100px;
+.main {
+  max-width: 1000px;
   margin: 0 auto;
+  padding: 1.5rem;
 }
 
-.page--narrow {
-  max-width: 640px;
-}
-
-.page__title {
-  margin: 0 0 var(--space-sm);
+.title {
   font-size: 1.5rem;
+  margin: 0 0 1rem;
 }
 
-.page__subtitle {
-  margin: 0 0 var(--space-lg);
-  color: var(--color-text-muted);
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
-/* ---------- Cards ---------- */
+/* --- cards --- */
 
 .card {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--white);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: var(--space-lg);
+  padding: 1.5rem;
 }
 
-.card-grid {
+.cards {
   display: grid;
-  gap: var(--space-md);
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  margin-top: var(--space-lg);
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
-.card__title {
-  margin: 0 0 var(--space-sm);
-  font-size: 1.0625rem;
-}
-
-.card__body {
+.card__number {
   margin: 0;
-  color: var(--color-text-muted);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--blue);
 }
 
-.card--placeholder {
-  border-style: dashed;
-  background: transparent;
+.card__label {
+  margin: 0;
+  color: var(--muted);
 }
 
-/* ---------- Sign-in ---------- */
+/* --- sign in --- */
 
-.auth {
+.signin {
   display: flex;
   justify-content: center;
-  align-items: flex-start;
   padding-top: 6vh;
 }
 
-.auth__card {
+.signin .card {
   width: 100%;
-  max-width: 400px;
+  max-width: 380px;
 }
 
-.auth__title {
+.signin__title {
   margin: 0;
   font-size: 1.5rem;
-  color: var(--color-primary);
+  color: var(--blue);
 }
 
-.auth__subtitle {
-  margin: 0 0 var(--space-lg);
-  color: var(--color-text-muted);
+.signin__sub {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
   font-size: 0.9375rem;
 }
 
-/* ---------- Forms ---------- */
+/* --- forms --- */
 
-.form__field {
-  margin-bottom: var(--space-md);
-}
-
-/* Always a visible label. Placeholder-only labelling disappears the moment
-   someone starts typing, exactly when they may need it most. */
-.form__label {
+/* Labels stay visible. A placeholder disappears as soon as someone types,
+   which is often exactly when they still need it. */
+.label {
   display: block;
   margin-bottom: 0.25rem;
   font-weight: 600;
   font-size: 0.9375rem;
 }
 
-.form__input {
+.input {
   width: 100%;
-  padding: 0.625rem 0.75rem;
-  font-family: inherit;
-  font-size: 1rem;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
   min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
-.form__input:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
-  border-color: var(--color-primary);
+.input:focus-visible {
+  outline: 2px solid var(--blue);
+  border-color: var(--blue);
 }
 
-/* ---------- Buttons ---------- */
+/* --- buttons --- */
 
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-sm);
   min-height: 44px;
-  padding: 0.625rem 1.25rem;
-  font-family: inherit;
-  font-size: 1rem;
+  padding: 0.5rem 1.25rem;
+  font: inherit;
   font-weight: 600;
   border: 1px solid transparent;
   border-radius: var(--radius);
@@ -229,50 +187,41 @@ body {
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 
-.button--primary {
-  color: #fff;
-  background: var(--color-primary);
+.button--main {
+  color: var(--white);
+  background: var(--blue);
 }
 
-.button--primary:hover {
-  background: var(--color-primary-dark);
+.button--main:hover {
+  background: var(--blue-dark);
 }
 
-.button--quiet {
-  color: var(--color-text);
+.button--plain {
   background: transparent;
-  border-color: var(--color-border);
+  border-color: var(--line);
+  color: var(--text);
 }
 
-.button--quiet:hover {
-  background: var(--color-background);
-}
-
-.button--block {
+.button--wide {
   width: 100%;
 }
 
-.button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
+/* --- messages --- */
 
-/* ---------- Alerts ---------- */
-
-/* Every alert pairs colour with an icon and wording, so status is never
-   carried by colour alone. */
+/* Each carries a symbol as well as a colour, so the meaning survives a poor
+   screen or colour blindness. */
 .alert {
-  padding: 0.75rem var(--space-md);
+  padding: 0.75rem 1rem;
   border-radius: var(--radius);
   border: 1px solid;
-  margin-bottom: var(--space-md);
+  margin-bottom: 1rem;
 }
 
-.alert--danger {
+.alert--bad {
   color: #7d1a15;
   background: #fdeceb;
   border-color: #f3c4c1;
@@ -284,26 +233,11 @@ body {
   border-color: #bcd6f5;
 }
 
-/* ---------- Errors ---------- */
-
-.error__message {
-  font-size: 1.0625rem;
-}
-
-.error__reference {
-  color: var(--color-text-muted);
-  font-size: 0.875rem;
-}
-
-.error__hint {
-  display: block;
-}
-
-.error__stack {
+.stack {
   overflow-x: auto;
-  padding: var(--space-md);
+  padding: 1rem;
   background: #f7f8fa;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   font-size: 0.8125rem;
 }

@@ -1,60 +1,20 @@
-// Typed application errors.
+// Errors we raise on purpose, as opposed to genuine bugs.
 //
-// Services throw these instead of returning null/false/ad-hoc error objects.
-// That keeps every controller down to a single `try { ... } catch (err) { next(err) }`,
-// and lets one central error handler decide the HTTP status — see
-// src/middleware/errorHandler.js and docs/07_Development_Guidelines.md.
+// Anything created here carries an HTTP status and a message safe to show the
+// user. Everything else that reaches the error handler is treated as a fault
+// and shown as a generic message, so internal details never leak.
 
 class AppError extends Error {
-  constructor(message, { status, code, details } = {}) {
+  constructor(message, status) {
     super(message);
-    this.name = this.constructor.name;
     this.status = status;
-    this.code = code;
-    this.details = details;
-    // Marks errors we raised deliberately, as opposed to unexpected crashes.
-    // The error handler shows these messages to the user; anything else gets
-    // a generic message so internals are never leaked (docs/06_Security.md).
-    this.isExpected = true;
-    Error.captureStackTrace(this, this.constructor);
+    this.expected = true;
   }
 }
 
-class ValidationError extends AppError {
-  constructor(message = 'Request validation failed', details) {
-    super(message, { status: 400, code: 'VALIDATION_ERROR', details });
-  }
-}
+const badRequest = (message) => new AppError(message, 400);
+const forbidden = (message = 'You do not have permission to do that.') => new AppError(message, 403);
+const notFound = (message = 'That page does not exist.') => new AppError(message, 404);
+const conflict = (message) => new AppError(message, 409);
 
-class NotAuthenticatedError extends AppError {
-  constructor(message = 'You must be signed in to do that') {
-    super(message, { status: 401, code: 'NOT_AUTHENTICATED' });
-  }
-}
-
-class ForbiddenError extends AppError {
-  constructor(message = 'You do not have permission to do that') {
-    super(message, { status: 403, code: 'FORBIDDEN' });
-  }
-}
-
-class NotFoundError extends AppError {
-  constructor(message = 'Not found', code = 'NOT_FOUND') {
-    super(message, { status: 404, code });
-  }
-}
-
-class ConflictError extends AppError {
-  constructor(message = 'That conflicts with the current state', code = 'CONFLICT') {
-    super(message, { status: 409, code });
-  }
-}
-
-module.exports = {
-  AppError,
-  ValidationError,
-  NotAuthenticatedError,
-  ForbiddenError,
-  NotFoundError,
-  ConflictError,
-};
+module.exports = { AppError, badRequest, forbidden, notFound, conflict };

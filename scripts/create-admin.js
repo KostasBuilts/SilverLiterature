@@ -1,93 +1,62 @@
-// Creates the first administrator account.
+// Creates the first administrator account.    Run with:  npm run create-admin
 //
-// Interactive on purpose: the password is typed at a prompt rather than passed
-// as an argument, so it never lands in your shell history or in the process
-// list where other users on the machine could read it.
-//
-// Run with:  npm run create-admin
+// The password is typed at a prompt rather than passed on the command line, so
+// it does not end up in your shell history.
 
 const readline = require('node:readline/promises');
 const { Writable } = require('node:stream');
-const { stdin, stdout } = require('node:process');
+const db = require('./../src/db');
+const auth = require('./../src/auth');
 
-const db = require('./../src/db/pool');
-const authService = require('./../src/services/auth.service');
-const userRepository = require('./../src/models/user.repository');
-
-const MIN_PASSWORD_LENGTH = 12;
-
-// Output stream that can be silenced on demand. One readline interface is used
-// for the whole script; while a password is being typed we stop passing its
-// echo through to the terminal, so nothing appears on screen.
-let muted = false;
-const maybeEcho = new Writable({
+// An output stream that can be silenced. While a password is being typed we
+// stop passing the echo through, so nothing shows on screen.
+let hide = false;
+const output = new Writable({
   write(chunk, encoding, callback) {
-    if (!muted) stdout.write(chunk, encoding);
+    if (!hide) process.stdout.write(chunk, encoding);
     callback();
   },
 });
 
-const rl = readline.createInterface({ input: stdin, output: maybeEcho, terminal: true });
+const rl = readline.createInterface({ input: process.stdin, output, terminal: true });
 
-async function ask(prompt) {
-  return (await rl.question(prompt)).trim();
-}
+const ask = async (question) => (await rl.question(question)).trim();
 
-async function askHidden(prompt) {
-  stdout.write(prompt);
-  muted = true;
+async function askPassword(question) {
+  process.stdout.write(question);
+  hide = true;
   try {
     return await rl.question('');
   } finally {
-    muted = false;
-    stdout.write('\n'); // the newline the user's Enter would have produced
+    hide = false;
+    process.stdout.write('\n'); // the newline their Enter would have shown
   }
 }
 
 async function main() {
-  const [congregation] = await db.query('SELECT TOP 1 id, name FROM congregations ORDER BY id;');
-  if (!congregation) {
-    throw new Error('No congregation found. Run db/schema.sql first — it seeds one.');
-  }
-
-  const [role] = await db.query(`SELECT id FROM roles WHERE name = 'admin';`);
-  if (!role) {
-    throw new Error("No 'admin' role found. Run db/schema.sql first — it seeds the roles.");
-  }
-
-  console.log(`Creating an administrator for: ${congregation.name}\n`);
-
   const username = await ask('Username: ');
   if (!username) throw new Error('Username is required.');
 
-  const existing = await userRepository.findByUsername(username);
-  if (existing) throw new Error(`A user named "${username}" already exists.`);
+  const [existing] = await db.query('SELECT id FROM users WHERE username = @username', { username });
+  if (existing) throw new Error(`"${username}" already exists.`);
 
   const fullName = await ask('Full name: ');
   if (!fullName) throw new Error('Full name is required.');
 
-  const email = await ask('Email (optional): ');
+  const password = await askPassword('Password: ');
+  if (password.length < 12) throw new Error('Password must be at least 12 characters.');
 
-  const password = await askHidden('Password: ');
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+  if ((await askPassword('Confirm password: ')) !== password) {
+    throw new Error('Passwords do not match.');
   }
 
-  const confirmation = await askHidden('Confirm password: ');
-  if (password !== confirmation) throw new Error('Passwords do not match.');
+  await db.query(
+    `INSERT INTO users (username, password_hash, full_name, role)
+     VALUES (@username, @hash, @fullName, 'admin')`,
+    { username, hash: await auth.hashPassword(password), fullName }
+  );
 
-  const passwordHash = await authService.hashPassword(password);
-
-  const id = await userRepository.insert({
-    congregationId: congregation.id,
-    roleId: role.id,
-    username,
-    email: email || null,
-    passwordHash,
-    fullName,
-  });
-
-  console.log(`\nCreated administrator "${username}" (id ${id}). You can now sign in.`);
+  console.log(`\nCreated administrator "${username}". You can sign in now.`);
 }
 
 main()

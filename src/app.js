@@ -1,85 +1,84 @@
-// Express application assembly.
+// Puts the web application together.
 //
-// Middleware order is deliberate and load-bearing. Each block below depends on
-// the ones above it having already run:
-//
-//   1. security headers   — set before anything can produce a response
-//   2. body parsing       — CSRF needs to read the submitted token from the body
-//   3. session            — CSRF stores its expected token in the session
-//   4. CSRF               — must guard state changes before any route sees them
-//   5. routes
-//   6. 404 + error handler — last, so they catch everything above
-//
-// Registering these out of order tends to fail quietly rather than loudly:
-// CSRF placed before the body parser, for instance, would find no token on
-// every POST and reject valid requests.
+// The order below matters, because each step relies on the ones before it:
+// forms have to be read before the CSRF token in them can be checked, and the
+// session has to exist before there is anywhere to compare that token against.
 
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
+const helmet = require('helmet');
 
-const config = require('./config/env');
-const SqlServerSessionStore = require('./db/sessionStore');
-const { securityHeaders, generalRateLimit } = require('./middleware/security');
-const { csrfProtection } = require('./middleware/csrf');
-const { attachUser } = require('./middleware/auth');
-const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
-
-const authRoutes = require('./routes/auth.routes');
-const dashboardRoutes = require('./routes/dashboard.routes');
+const config = require('./config');
+const { SqlServerStore, removeExpired } = require('./sessionStore');
+const { csrf, missing, onError } = require('./middleware');
 
 const app = express();
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// Behind a reverse proxy (nginx, IIS, a cloud load balancer) this lets Express
-// read the real client IP from X-Forwarded-For instead of seeing the proxy's.
-// Rate limiting and audit records depend on that IP being the user's.
-if (config.isProduction) {
-  app.set('trust proxy', 1);
-}
+// Behind a proxy this makes req.ip the visitor's address rather than the
+// proxy's, which the rate limiter depends on.
+if (config.isProduction) app.set('trust proxy', 1);
 
-// 1. Security headers
-app.use(securityHeaders);
-app.use(generalRateLimit);
-
-// Static assets are served before the session middleware: a stylesheet request
-// has no reason to touch the database looking up a session.
-app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: config.isProduction ? '7d' : 0 }));
-
-// 2. Body parsing. Limits are deliberately small — nothing here submits bulk data.
-app.use(express.urlencoded({ extended: false, limit: '100kb' }));
-app.use(express.json({ limit: '100kb' }));
-
-// 3. Session
+// Security headers. The content policy allows scripts and styles only from this
+// app, and blocks anything written directly into a page — which is why all
+// JavaScript lives in files under public/.
 app.use(
-  session({
-    name: config.session.cookieName,
-    secret: config.session.secret,
-    store: new SqlServerSessionStore(),
-    resave: false,
-    saveUninitialized: false,
-    rolling: true, // each request refreshes the idle timeout
-    cookie: {
-      httpOnly: true, // unreadable by page scripts, so XSS cannot steal it
-      secure: config.session.cookieSecure, // HTTPS only
-      sameSite: 'lax', // not sent on cross-site form posts
-      maxAge: config.session.idleTimeoutMs,
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:'],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"], // refuse to be embedded in another page
+      },
     },
   })
 );
 
-// 4. CSRF, then make the user available to every view.
-app.use(csrfProtection);
-app.use(attachUser);
+// Stylesheets and images. Before the session, so serving a file never needs a
+// database lookup.
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// 5. Routes
-app.use(authRoutes);
-app.use(dashboardRoutes);
+// Read submitted forms. Small limit: nothing here submits bulk data.
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
-// 6. Anything unmatched is a 404; everything thrown ends at errorHandler.
-app.use(notFoundHandler);
-app.use(errorHandler);
+app.use(
+  session({
+    name: 'silverliterature',
+    secret: config.sessionSecret,
+    store: new SqlServerStore(),
+    resave: false,
+    saveUninitialized: false,
+    rolling: true, // each request pushes the timeout back
+    cookie: {
+      httpOnly: true, // scripts on the page cannot read it
+      secure: config.cookieSecure, // HTTPS only
+      sameSite: 'lax', // not sent when another site posts a form here
+      maxAge: config.sessionIdleMinutes * 60 * 1000,
+    },
+  })
+);
+
+app.use(csrf);
+
+// Make the signed-in user available to every page.
+app.use((req, res, next) => {
+  res.locals.user = req.session.user ?? null;
+  next();
+});
+
+app.use(require('./routes/auth'));
+app.use(require('./routes/home'));
+
+app.use(missing);
+app.use(onError);
+
+// Tidy away sessions that have already expired.
+setInterval(() => removeExpired().catch((err) => console.error('Session cleanup failed', err)), 60 * 60 * 1000).unref();
 
 module.exports = app;
