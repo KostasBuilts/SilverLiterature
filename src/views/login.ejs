@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+
+<div class="signin">
+  <div class="card">
+    <h1 class="signin__title">SilverLiterature</h1>
+    <p class="signin__sub">Literature distribution</p>
+
+    <% if (error) { %>
+    <p class="alert alert--bad" role="alert">⚠ <%= error %></p>
+    <% } %>
+
+    <form method="POST" action="/login">
+      <input type="hidden" name="_token" value="<%= token %>" />
+
+      <label class="label" for="username">Username</label>
+      <input class="input" id="username" name="username" value="<%= username %>"
+             autocomplete="username" autocapitalize="none" required autofocus />
+
+      <label class="label" for="password">Password</label>
+      <input class="input" id="password" name="password" type="password"
+             autocomplete="current-password" required />
+
+      <button type="submit" class="button button--main button--wide">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

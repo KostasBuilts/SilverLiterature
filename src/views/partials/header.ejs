@@ -5,35 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title><%= title %> · SilverLiterature</title>
     <link rel="stylesheet" href="/css/main.css" />
-    <%# Read by fetch() calls in public/js so they can send the CSRF header. %>
-    <% if (locals.csrfToken) { %>
-    <meta name="csrf-token" content="<%= locals.csrfToken %>" />
-    <% } %>
   </head>
   <body>
-    <%# Accessed through `locals` rather than directly: an error thrown before
-        attachUser has run would otherwise crash this template too, replacing a
-        useful error page with an unhelpful one. %>
-    <% if (locals.currentUser) { %>
-    <header class="app-header">
-      <a class="app-header__brand" href="/dashboard">SilverLiterature</a>
+    <%# Reached through `locals` so that an error raised before these are set
+        does not break the error page itself. %>
+    <% if (locals.user) { %>
+    <header class="header">
+      <a class="header__brand" href="/">SilverLiterature</a>
 
-      <nav class="app-header__nav" aria-label="Main">
-        <a href="/dashboard">Dashboard</a>
+      <nav class="header__nav">
+        <a href="/">Home</a>
         <a href="/households">Households</a>
+        <a href="/publications">Publications</a>
         <a href="/shipments">Shipments</a>
-        <a href="/inventory">Inventory</a>
-        <a href="/reports/inventory">Reports</a>
+        <a href="/stock">Stock</a>
       </nav>
 
-      <div class="app-header__user">
-        <span class="app-header__name"><%= locals.currentUser.fullName %></span>
-        <form method="POST" action="/logout">
-          <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>" />
-          <button type="submit" class="button button--quiet">Sign out</button>
-        </form>
-      </div>
+      <form method="POST" action="/logout" class="header__out">
+        <input type="hidden" name="_token" value="<%= locals.token %>" />
+        <span><%= locals.user.fullName %></span>
+        <button type="submit" class="button button--plain">Sign out</button>
+      </form>
     </header>
     <% } %>
 
-    <main class="app-main">
+    <main class="main">

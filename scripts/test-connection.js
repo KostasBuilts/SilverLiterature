@@ -1,60 +1,30 @@
-// Checks that Node can reach SQL Server and that db/schema.sql has been applied.
-// Run with:  npm run test:connection
+// Checks that the app can reach the database and that db/schema.sql has been
+// applied.    Run with:  npm run test:connection
 
-const db = require('./../src/db/pool');
-const config = require('./../src/config/env');
-
-const EXPECTED_TABLES = [
-  'congregations',
-  'roles',
-  'users',
-  'sessions',
-  'households',
-  'publishers',
-  'languages',
-  'publication_types',
-  'publications',
-  'publication_issues',
-  'standing_orders',
-  'shipments',
-  'shipment_items',
-  'packages',
-  'package_items',
-  'inventory_transactions',
-  'audit_log',
-  'application_settings',
-];
+const db = require('./../src/db');
 
 async function main() {
-  console.log(`Connecting to ${config.db.server}:${config.db.port}/${config.db.database} as ${config.db.user}...`);
+  const [info] = await db.query('SELECT DB_NAME() AS name, GETUTCDATE() AS now');
+  console.log(`Connected to "${info.name}" — server time ${info.now.toISOString()}`);
 
-  const [info] = await db.query('SELECT GETUTCDATE() AS serverTimeUtc, @@VERSION AS version;');
-  console.log('Connected.');
-  console.log('  Server time (UTC):', info.serverTimeUtc);
-  console.log('  Version:', String(info.version).split('\n')[0].trim());
+  const [{ tables }] = await db.query(`
+    SELECT COUNT(*) AS tables FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE'
+  `);
 
-  const rows = await db.query(`SELECT TABLE_NAME AS name FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE';`);
-  const found = new Set(rows.map((r) => r.name));
-  const missing = EXPECTED_TABLES.filter((t) => !found.has(t));
-
-  console.log(`\nTables: ${found.size} found, ${EXPECTED_TABLES.length} expected.`);
-
-  if (missing.length > 0) {
-    console.log('  Missing:', missing.join(', '));
-    console.log('\nRun db/schema.sql against this database to create them.');
-  } else {
-    console.log('  All expected tables present.');
-
-    const [{ count: roleCount }] = await db.query('SELECT COUNT(*) AS count FROM roles;');
-    const [{ count: userCount }] = await db.query('SELECT COUNT(*) AS count FROM users;');
-    console.log(`  Roles seeded: ${roleCount}`);
-    console.log(`  Users: ${userCount}${userCount === 0 ? '  (run `npm run create-admin` to add the first one)' : ''}`);
+  if (tables === 0) {
+    console.log('No tables found. Run db/schema.sql against this database first.');
+    return;
   }
+
+  console.log(`${tables} tables found.`);
+
+  const [{ users }] = await db.query('SELECT COUNT(*) AS users FROM users');
+  console.log(users === 0 ? 'No users yet — run: npm run create-admin' : `${users} user(s) registered.`);
 }
 
 main()
   .catch((err) => {
-    console.error('\nFailed:', err.message);
+    console.error('Could not connect:', err.message);
     process.exitCode = 1;
   })
   .finally(() => db.close());

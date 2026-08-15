@@ -1,0 +1,25 @@
+<%- include('partials/header') %>
+
+<h1 class="title">Home</h1>
+
+<p class="alert alert--info">
+  Signing in and the database are working. Households, publications and package
+  preparation are the next pieces to build.
+</p>
+
+<div class="cards">
+  <div class="card">
+    <p class="card__number"><%= counts.households %></p>
+    <p class="card__label">Households</p>
+  </div>
+  <div class="card">
+    <p class="card__number"><%= counts.publications %></p>
+    <p class="card__label">Publications</p>
+  </div>
+  <div class="card">
+    <p class="card__number"><%= counts.waiting %></p>
+    <p class="card__label">Packages waiting to be delivered</p>
+  </div>
+</div>
+
+<%- include('partials/footer') %>
