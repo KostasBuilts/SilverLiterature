@@ -38,9 +38,9 @@
         <%# The count as it was when the page loaded. The server compares
             against this and writes only what actually changed, so saving does
             not undo someone else's work in the meantime. %>
-        <input type="hidden" name="was[<%= i.id %>]" value="<%= i.stock %>" />
+        <input type="hidden" name="was-<%= i.id %>" value="<%= i.stock %>" />
         <input class="input input--tiny" id="s<%= i.id %>" type="number" min="0"
-               name="stock[<%= i.id %>]" value="<%= i.stock %>" />
+               name="stock-<%= i.id %>" value="<%= i.stock %>" />
       </div>
       <% }) %>
     </div>

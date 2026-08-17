@@ -585,3 +585,21 @@ body {
   background: var(--page);
   color: var(--muted);
 }
+
+/* --- activity log --- */
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+/* Long summaries should wrap rather than stretch the table sideways. */
+.table td {
+  overflow-wrap: anywhere;
+}
+
+.table .nowrap {
+  overflow-wrap: normal;
+}

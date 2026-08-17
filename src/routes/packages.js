@@ -8,6 +8,7 @@ const express = require('express');
 const db = require('./../db');
 const due = require('./../due');
 const { requireLogin } = require('./../auth');
+const activity = require('./../activity');
 const { badRequest, notFound, conflict } = require('./../errors');
 
 const router = express.Router();
@@ -87,6 +88,13 @@ router.post('/households/:id/prepare', async (req, res, next) => {
         );
       }
 
+      const [h] = await run('SELECT name FROM households WHERE id = @householdId', { householdId });
+      await activity.log(
+        req, 'package.prepared',
+        `Made up a package of ${chosen.length} item${chosen.length === 1 ? '' : 's'} for "${h?.name ?? ''}"`,
+        run
+      );
+
       return pkg.id;
     });
 
@@ -163,6 +171,17 @@ async function close(req, res, next, status) {
           { id }
         );
       }
+
+      const [h] = await run(
+        `SELECT h.name FROM packages p JOIN households h ON h.id = p.household_id WHERE p.id = @id`,
+        { id }
+      );
+      const wording = { delivered: 'Delivered to', failed: 'Could not deliver to', cancelled: 'Cancelled the package for' };
+      await activity.log(
+        req, `package.${status}`,
+        `${wording[status]} "${h?.name ?? ''}"${reason ? ` — ${reason}` : ''}`,
+        run
+      );
     });
 
     res.redirect(`/packages/${id}`);
@@ -186,13 +205,17 @@ async function stillDue(run, householdId, issueId) {
   return rows.length > 0;
 }
 
-/** Reads the ticked rows and their quantities off the prepare form. */
+/**
+ * Reads the ticked rows and their quantities off the prepare form.
+ *
+ * Each row sends its quantity under a flat name, `qty-<issue id>`, so the value
+ * is looked up by the id it belongs to and nothing depends on field ordering.
+ */
 function readChosen(body) {
   const ticked = [].concat(body.include ?? []).map(Number);
-  const quantities = body.quantity ?? {};
 
   return ticked.map((issueId) => {
-    const quantity = Number(quantities[issueId]);
+    const quantity = Number(body[`qty-${issueId}`]);
     if (!Number.isInteger(quantity) || quantity < 1) throw badRequest('Every quantity must be 1 or more.');
     return { issueId, quantity };
   });

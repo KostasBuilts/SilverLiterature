@@ -3,6 +3,7 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const auth = require('./../auth');
+const activity = require('./../activity');
 const { AppError } = require('./../errors');
 
 const router = express.Router();
@@ -37,7 +38,14 @@ router.post('/login', limitAttempts, async (req, res, next) => {
     req.session.regenerate((err) => {
       if (err) return next(err);
       req.session.user = user;
-      req.session.save((saveErr) => (saveErr ? next(saveErr) : res.redirect(returnTo)));
+      req.session.save((saveErr) => {
+        if (saveErr) return next(saveErr);
+        // Logged after the session exists, so the entry carries who signed in.
+        activity
+          .log(req, 'auth.signed_in', `${user.fullName} signed in`)
+          .catch((logErr) => console.error('Could not record sign-in', logErr));
+        res.redirect(returnTo);
+      });
     });
   } catch (err) {
     // A wrong password is an ordinary outcome, not a breakage: show the form
@@ -53,7 +61,14 @@ router.post('/login', limitAttempts, async (req, res, next) => {
   }
 });
 
-router.post('/logout', auth.requireLogin, (req, res, next) => {
+router.post('/logout', auth.requireLogin, async (req, res, next) => {
+  const who = req.session.user.fullName;
+  try {
+    await activity.log(req, 'auth.signed_out', `${who} signed out`);
+  } catch (err) {
+    // Never keep somebody signed in because a log entry failed to save.
+    console.error('Could not record sign-out', err);
+  }
   req.session.destroy((err) => (err ? next(err) : res.redirect('/login')));
 });
 

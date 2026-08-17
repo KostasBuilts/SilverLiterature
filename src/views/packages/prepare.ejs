@@ -53,7 +53,7 @@
         <% if (pickable) { %>
         <label class="sr-only" for="q<%= item.issueId %>">Quantity</label>
         <input class="input input--tiny" id="q<%= item.issueId %>" type="number"
-               name="quantity[<%= item.issueId %>]" value="<%= item.quantity %>"
+               name="qty-<%= item.issueId %>" value="<%= item.quantity %>"
                min="1" max="<%= item.stock %>" />
         <% } %>
       </div>

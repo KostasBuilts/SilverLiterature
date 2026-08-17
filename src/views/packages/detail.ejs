@@ -10,6 +10,13 @@
   <% if (pkg.closed_at) { %> · closed <%= pkg.closed_at.toISOString().slice(0, 10) %><% } %>
 </p>
 
+<% if (pkg.status === 'prepared') { %>
+<p class="alert alert--info">
+  ◷ This package is made up and waiting. The literature has been taken off the
+  shelf, but nothing is recorded as delivered until you say so below.
+</p>
+<% } %>
+
 <% if (pkg.failure_reason) { %>
 <p class="alert alert--bad">⚠ <%= pkg.failure_reason %></p>
 <% } %>
@@ -34,7 +41,7 @@
 
 <% if (pkg.status === 'prepared') { %>
 <div class="card">
-  <h2 class="subtitle">What happened?</h2>
+  <h2 class="subtitle">Did it reach the household?</h2>
 
   <div class="actions">
     <form method="POST" action="/packages/<%= pkg.id %>/delivered">

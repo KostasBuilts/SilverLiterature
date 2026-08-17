@@ -9,17 +9,28 @@
    The "GO" lines are batch separators those tools understand; they are not part
    of SQL itself, which is why the application never runs this file.
 
-   Running it again wipes everything and starts over — the drops at the top see
-   to that. Fine while building, not something to run on real data.
+   ⚠  THIS FILE IS FOR AN EMPTY DATABASE ONLY.
+
+   It creates the schema from nothing. The DROP statements below are commented
+   out, because running them against a database that already holds real data
+   would destroy it with no way back.
+
+   To set up a fresh database: run this file as it stands.
+
+   To change a database that already has data in it: do not touch this file —
+   add a numbered script under db/migrations/ instead, the way
+   001_add_activity_log.sql does. Run db/check-schema.sql at any time to see
+   whether your database matches what the code expects.
 
    ----------------------------------------------------------------------------
-   Nine tables:
+   Ten tables:
 
      who we serve      households -> publishers
      what we hand out  publications -> publication_issues
      what they expect  standing_orders
      what went out     packages -> package_items
      who is using it   users, sessions
+     what was changed  activity_log
 
    Stock lives on publication_issues as a plain number that assistants type in
    directly. The application keeps it honest at the two moments literature
@@ -27,17 +38,21 @@
    cancelling one puts them back.
    ============================================================================ */
 
+-- ⚠  Deliberately commented out. Uncomment ONLY to wipe a throwaway database
+-- and start again — it deletes every household, package and user you have.
 -- Children before parents, so foreign keys never block a drop.
-DROP TABLE IF EXISTS package_items;
-DROP TABLE IF EXISTS packages;
-DROP TABLE IF EXISTS standing_orders;
-DROP TABLE IF EXISTS publication_issues;
-DROP TABLE IF EXISTS publications;
-DROP TABLE IF EXISTS publishers;
-DROP TABLE IF EXISTS households;
-DROP TABLE IF EXISTS sessions;
-DROP TABLE IF EXISTS users;
-GO
+--
+-- DROP TABLE IF EXISTS activity_log;
+-- DROP TABLE IF EXISTS package_items;
+-- DROP TABLE IF EXISTS packages;
+-- DROP TABLE IF EXISTS standing_orders;
+-- DROP TABLE IF EXISTS publication_issues;
+-- DROP TABLE IF EXISTS publications;
+-- DROP TABLE IF EXISTS publishers;
+-- DROP TABLE IF EXISTS households;
+-- DROP TABLE IF EXISTS sessions;
+-- DROP TABLE IF EXISTS users;
+-- GO
 
 -- ---------------------------------------------------------------------------
 -- users — everyone who can sign in
@@ -229,6 +244,31 @@ GO
 
 -- Answering "has this household had this issue already?" reads this index.
 CREATE INDEX IX_pi_issue ON package_items (issue_id);
+GO
+
+-- ---------------------------------------------------------------------------
+-- activity_log — a record of every change, for administrators to review.
+--
+-- Rows are only ever inserted, never changed or removed: a history that can be
+-- quietly edited is not a history.
+--
+-- `user_name` is copied in rather than looked up through the join. An entry
+-- should still read correctly years later, even if that person has since been
+-- renamed or their account switched off.
+-- ---------------------------------------------------------------------------
+CREATE TABLE activity_log (
+    id        BIGINT IDENTITY(1,1) PRIMARY KEY,
+    at        DATETIME2     NOT NULL DEFAULT SYSUTCDATETIME(),
+    user_id   INT           NULL,
+    user_name NVARCHAR(150) NOT NULL,
+    action    NVARCHAR(60)  NOT NULL,      -- 'household.created', 'package.delivered', ...
+    summary   NVARCHAR(400) NOT NULL,      -- what changed, in plain words
+    CONSTRAINT FK_activity_user FOREIGN KEY (user_id) REFERENCES users(id)
+);
+GO
+
+-- The log is read newest-first, which is what this index serves.
+CREATE INDEX IX_activity_at ON activity_log (at DESC);
 GO
 
 /* ============================================================================

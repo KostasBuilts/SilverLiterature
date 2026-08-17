@@ -14,9 +14,18 @@ function required(name) {
 
 const isProduction = process.env.NODE_ENV === 'production';
 
+// HTTPS is on when both a key and a certificate are given. See README-SSL.md
+// for how to make one and get Firefox to accept it.
+const sslKeyFile = process.env.SSL_KEY_FILE || '';
+const sslCertFile = process.env.SSL_CERT_FILE || '';
+const useHttps = Boolean(sslKeyFile && sslCertFile);
+
 module.exports = {
   isProduction,
+  useHttps,
   port: Number(process.env.PORT) || 3000,
+
+  ssl: { keyFile: sslKeyFile, certFile: sslCertFile },
 
   db: {
     server: required('DB_SERVER'),
@@ -33,9 +42,10 @@ module.exports = {
 
   sessionSecret: required('SESSION_SECRET'),
   sessionIdleMinutes: Number(process.env.SESSION_IDLE_MINUTES) || 30,
-  // Send the session cookie over HTTPS only. Off locally, since local
-  // development runs on plain HTTP and the cookie would never arrive.
-  cookieSecure: isProduction,
+  // A cookie marked Secure is only ever sent over HTTPS. Setting it while
+  // serving plain HTTP means the browser withholds it and nobody can sign in,
+  // so it follows whether TLS is actually switched on.
+  cookieSecure: useHttps,
 
   bcryptRounds: 12,
   maxFailedLogins: 5,
