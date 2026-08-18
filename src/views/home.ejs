@@ -29,12 +29,25 @@
     <% if (waiting.length === 0) { %>
     <p class="muted">Nothing waiting.</p>
     <% } else { %>
+    <p class="muted">
+      These are picked and bagged. Mark each one once it has actually reached
+      the household.
+    </p>
     <table class="table">
       <tbody>
         <% waiting.forEach(function (p) { %>
         <tr>
-          <td><a href="/packages/<%= p.id %>"><%= p.name %></a></td>
-          <td class="muted right"><%= p.preparedAt.toISOString().slice(0, 10) %></td>
+          <td>
+            <a href="/packages/<%= p.id %>"><%= p.name %></a>
+            <div class="muted"><%= p.preparedAt.toISOString().slice(0, 10) %></div>
+          </td>
+          <td class="right nowrap">
+            <form method="POST" action="/packages/<%= p.id %>/delivered" class="inline-block">
+              <input type="hidden" name="_token" value="<%= token %>" />
+              <button class="button button--plain" type="submit">✓ Delivered</button>
+            </form>
+            <a href="/packages/<%= p.id %>">More…</a>
+          </td>
         </tr>
         <% }) %>
       </tbody>

@@ -3,6 +3,7 @@
 const express = require('express');
 const db = require('./../db');
 const { requireLogin } = require('./../auth');
+const activity = require('./../activity');
 const { badRequest } = require('./../errors');
 
 const router = express.Router();
@@ -54,20 +55,37 @@ router.get('/stock', async (req, res, next) => {
  */
 router.post('/stock', async (req, res, next) => {
   try {
-    const submitted = req.body.stock ?? {};
-    const original = req.body.was ?? {};
-
+    // Fields arrive as stock-<issue id> and was-<issue id>, so each value is
+    // tied to the issue it belongs to by name.
     const changes = [];
-    for (const [issueId, value] of Object.entries(submitted)) {
+    for (const [field, value] of Object.entries(req.body)) {
+      if (!field.startsWith('stock-')) continue;
+
+      const issueId = Number(field.slice('stock-'.length));
       const stock = Number(value);
       if (!Number.isInteger(stock) || stock < 0) throw badRequest('Every count must be zero or more.');
-      if (stock !== Number(original[issueId])) changes.push({ issueId: Number(issueId), stock });
+
+      if (stock !== Number(req.body[`was-${issueId}`])) changes.push({ issueId, stock });
     }
 
     if (changes.length > 0) {
+      // Each count is logged with what it was before, so a wrong entry can be
+      // traced back rather than merely noticed.
+      const labels = await db.query(
+        `SELECT i.id, p.name + ' (' + p.language + ') ' + i.label AS label
+         FROM publication_issues i JOIN publications p ON p.id = i.publication_id`
+      );
+      const nameOf = new Map(labels.map((r) => [r.id, r.label]));
+
       await db.transaction(async (run) => {
         for (const change of changes) {
           await run('UPDATE publication_issues SET stock = @stock WHERE id = @issueId', change);
+          await activity.log(
+            req, 'stock.changed',
+            `${nameOf.get(change.issueId) ?? 'Issue ' + change.issueId}: ` +
+              `${req.body[`was-${change.issueId}`]} → ${change.stock}`,
+            run
+          );
         }
       });
     }

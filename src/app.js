@@ -35,8 +35,22 @@ app.use(
         imgSrc: ["'self'", 'data:'],
         objectSrc: ["'none'"],
         frameAncestors: ["'none'"], // refuse to be embedded in another page
+
+        // Helmet adds upgrade-insecure-requests by default, which tells the
+        // browser to fetch every stylesheet and script over https even when the
+        // page itself came over http. Serving plain http, that turns into a
+        // page whose CSS and JavaScript silently fail to load — visible from
+        // another machine, but not from localhost, which browsers exempt.
+        // Setting it to null removes the directive; it is restored once there
+        // is genuinely a certificate to use.
+        upgradeInsecureRequests: config.useHttps ? [] : null,
       },
     },
+    // Strict-Transport-Security tells a browser to refuse plain http for this
+    // host in future, and it remembers. Sending it while developing over http
+    // can lock the site out of that browser until the setting is hunted down
+    // and cleared by hand.
+    strictTransportSecurity: config.useHttps,
   })
 );
 
@@ -44,10 +58,15 @@ app.use(
 // database lookup.
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Read submitted forms. `extended` lets a form send grouped fields such as
-// quantity[12], which the package screen uses to tie a quantity to its issue.
-// The size limit is small because nothing here submits bulk data.
-app.use(express.urlencoded({ extended: true, limit: '100kb' }));
+// Read submitted forms.
+//
+// `extended: false` on purpose. The extended parser turns a field named
+// quantity[3] into an array, and then quietly renumbers it from zero — so the
+// value filed under 3 comes back under 0 and the original key is lost. Forms
+// here therefore use flat names like qty-3, which mean exactly one thing.
+//
+// The size limit is small because nothing in this application submits bulk data.
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
 app.use(
   session({
@@ -81,6 +100,7 @@ app.use(require('./routes/publications'));
 app.use(require('./routes/packages'));
 app.use(require('./routes/stock'));
 app.use(require('./routes/users'));
+app.use(require('./routes/activity'));
 
 app.use(missing);
 app.use(onError);

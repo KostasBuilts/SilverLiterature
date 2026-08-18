@@ -1,0 +1,59 @@
+<%- include('../partials/header') %>
+
+<div class="bar">
+  <h1 class="title">Activity</h1>
+  <span class="muted"><%= total %> entr<%= total === 1 ? 'y' : 'ies' %></span>
+</div>
+
+<p class="muted">
+  Every change made in the application, newest first. Entries are never edited
+  or removed.
+</p>
+
+<form method="GET" action="/activity" class="inline-form">
+  <label class="sr-only" for="who">Person</label>
+  <select class="input" id="who" name="who">
+    <option value="">Everyone</option>
+    <% people.forEach(function (p) { %>
+    <option value="<%= p.name %>" <%= who === p.name ? 'selected' : '' %>><%= p.name %></option>
+    <% }) %>
+  </select>
+  <button class="button button--plain" type="submit">Show</button>
+</form>
+
+<% if (rows.length === 0) { %>
+<p class="empty">Nothing recorded yet.</p>
+<% } else { %>
+
+<table class="table">
+  <thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
+  <tbody>
+    <% rows.forEach(function (r) { %>
+    <tr>
+      <td class="nowrap muted"><%= r.at.toISOString().slice(0, 16).replace('T', ' ') %></td>
+      <td class="nowrap"><%= r.userName %></td>
+      <td>
+        <%= r.summary %>
+        <span class="tag"><%= r.action %></span>
+      </td>
+    </tr>
+    <% }) %>
+  </tbody>
+</table>
+
+<% if (pages > 1) { %>
+<div class="pager">
+  <% if (page > 1) { %>
+  <a class="button button--plain" href="/activity?page=<%= page - 1 %>&who=<%= encodeURIComponent(who) %>">Newer</a>
+  <% } %>
+  <span class="muted">Page <%= page %> of <%= pages %></span>
+  <% if (page < pages) { %>
+  <a class="button button--plain" href="/activity?page=<%= page + 1 %>&who=<%= encodeURIComponent(who) %>">Older</a>
+  <% } %>
+</div>
+<% } %>
+
+<p class="muted">Times are shown in UTC.</p>
+<% } %>
+
+<%- include('../partials/footer') %>

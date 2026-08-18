@@ -4,6 +4,7 @@ const express = require('express');
 const db = require('./../db');
 const catalog = require('./../catalog');
 const { requireLogin } = require('./../auth');
+const activity = require('./../activity');
 const { badRequest, notFound } = require('./../errors');
 
 const router = express.Router();
@@ -65,6 +66,10 @@ router.post('/publications', async (req, res, next) => {
       return row.id;
     });
 
+    await activity.log(
+      req, 'publication.created',
+      `Added ${fields.kind}: ${fields.name} (${fields.language}${fields.font === 'large' ? ', large print' : ''})`
+    );
     res.redirect(`/publications/${id}`);
   } catch (err) {
     if (err.status === 400 || isDuplicate(err)) {
@@ -136,6 +141,11 @@ router.post('/publications/:id/issues', async (req, res, next) => {
         stock,
       }
     );
+    const [pub] = await db.query('SELECT name, language FROM publications WHERE id = @id', { id });
+    await activity.log(
+      req, 'issue.added',
+      `Added ${MONTHS[month - 1]} ${year} of ${pub?.name ?? ''} (${pub?.language ?? ''}) with ${stock} copies`
+    );
     res.redirect(`/publications/${id}`);
   } catch (err) {
     if (isDuplicate(err)) return next(badRequest('That month has already been added.'));
@@ -153,6 +163,7 @@ router.post('/publications/:id/issues', async (req, res, next) => {
 router.post('/publications/:id/remove', async (req, res, next) => {
   const id = Number(req.params.id);
   try {
+    const [pub] = await db.query('SELECT name, language FROM publications WHERE id = @id', { id });
     const [used] = await db.query(
       `SELECT TOP 1 1 AS inUse
        FROM package_items pi
@@ -175,6 +186,10 @@ router.post('/publications/:id/remove', async (req, res, next) => {
       });
     }
 
+    await activity.log(
+      req, 'publication.removed',
+      `${used ? 'Hid' : 'Deleted'} ${pub?.name ?? ''} (${pub?.language ?? ''})`
+    );
     res.redirect('/publications');
   } catch (err) {
     next(err);

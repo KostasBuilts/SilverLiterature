@@ -4,6 +4,7 @@ const express = require('express');
 const db = require('./../db');
 const due = require('./../due');
 const { requireLogin } = require('./../auth');
+const activity = require('./../activity');
 const { badRequest, notFound } = require('./../errors');
 
 const router = express.Router();
@@ -38,6 +39,7 @@ router.post('/households', async (req, res, next) => {
        VALUES (@name, @address, @phone, @notes)`,
       fields
     );
+    await activity.log(req, 'household.created', `Added household "${fields.name}"`);
     res.redirect(`/households/${row.id}`);
   } catch (err) {
     if (err.status === 400) {
@@ -124,6 +126,7 @@ router.post('/households/:id', async (req, res, next) => {
        WHERE id = @id`,
       { ...fields, id }
     );
+    await activity.log(req, 'household.updated', `Edited household "${fields.name}"`);
     res.redirect(`/households/${id}`);
   } catch (err) {
     if (err.status === 400) {
@@ -141,7 +144,10 @@ router.post('/households/:id', async (req, res, next) => {
 // stays intact.
 router.post('/households/:id/deactivate', async (req, res, next) => {
   try {
-    await db.query('UPDATE households SET is_active = 0 WHERE id = @id', { id: Number(req.params.id) });
+    const id = Number(req.params.id);
+    const [h] = await db.query('SELECT name FROM households WHERE id = @id', { id });
+    await db.query('UPDATE households SET is_active = 0 WHERE id = @id', { id });
+    await activity.log(req, 'household.deactivated', `Deactivated household "${h?.name ?? id}"`);
     res.redirect('/households');
   } catch (err) {
     next(err);
@@ -156,6 +162,7 @@ router.post('/households/:id/publishers', async (req, res, next) => {
     const name = (req.body.name ?? '').trim();
     if (!name) throw badRequest('Enter a name.');
     await db.query('INSERT INTO publishers (household_id, name) VALUES (@id, @name)', { id, name });
+    await activity.log(req, 'publisher.added', `Added "${name}" to a household`);
     res.redirect(`/households/${id}`);
   } catch (err) {
     next(err);
@@ -165,9 +172,12 @@ router.post('/households/:id/publishers', async (req, res, next) => {
 router.post('/publishers/:id/remove', async (req, res, next) => {
   try {
     const [row] = await db.query(
-      `UPDATE publishers SET is_active = 0 OUTPUT inserted.household_id AS householdId WHERE id = @id`,
+      `UPDATE publishers SET is_active = 0
+       OUTPUT inserted.household_id AS householdId, inserted.name AS name
+       WHERE id = @id`,
       { id: Number(req.params.id) }
     );
+    await activity.log(req, 'publisher.removed', `Removed "${row?.name ?? ''}" from a household`);
     res.redirect(`/households/${row?.householdId ?? ''}`);
   } catch (err) {
     next(err);
@@ -189,6 +199,15 @@ router.post('/households/:id/orders', async (req, res, next) => {
        VALUES (@id, @publicationId, @quantity)`,
       { id, publicationId, quantity }
     );
+    const [info] = await db.query(
+      `SELECT h.name AS household, p.name AS publication
+       FROM households h, publications p WHERE h.id = @id AND p.id = @publicationId`,
+      { id, publicationId }
+    );
+    await activity.log(
+      req, 'order.added',
+      `Standing order: ${quantity} × ${info?.publication ?? ''} for "${info?.household ?? ''}"`
+    );
     res.redirect(`/households/${id}`);
   } catch (err) {
     // The database refuses a second active order for the same publication.
@@ -201,11 +220,21 @@ router.post('/households/:id/orders', async (req, res, next) => {
 
 router.post('/orders/:id/remove', async (req, res, next) => {
   try {
-    const [row] = await db.query(
-      `UPDATE standing_orders SET is_active = 0 OUTPUT inserted.household_id AS householdId WHERE id = @id`,
-      { id: Number(req.params.id) }
+    const id = Number(req.params.id);
+    const [before] = await db.query(
+      `SELECT s.household_id AS householdId, h.name AS household, p.name AS publication
+       FROM standing_orders s
+       JOIN households h ON h.id = s.household_id
+       JOIN publications p ON p.id = s.publication_id
+       WHERE s.id = @id`,
+      { id }
     );
-    res.redirect(`/households/${row?.householdId ?? ''}`);
+    await db.query('UPDATE standing_orders SET is_active = 0 WHERE id = @id', { id });
+    await activity.log(
+      req, 'order.removed',
+      `Ended standing order for ${before?.publication ?? ''} at "${before?.household ?? ''}"`
+    );
+    res.redirect(`/households/${before?.householdId ?? ''}`);
   } catch (err) {
     next(err);
   }
