@@ -1,0 +1,52 @@
+# SilverLiterature — the app in a container, MySQL on the host.
+#
+#     docker compose up -d --build     start it
+#     docker compose logs -f           watch it
+#     docker compose down              stop it
+#
+# There is deliberately no database service here. MySQL stays on the host, so
+# rebuilding, replacing or deleting this container can never touch your data.
+
+services:
+  app:
+    build: .
+    image: silverliterature:latest
+    container_name: silverliterature
+
+    # Everything from your .env, exactly as running it directly would use.
+    env_file: .env
+
+    environment:
+      # Overrides whatever .env says, because inside a container "localhost" is
+      # the container itself — not the machine MySQL is running on.
+      # host.docker.internal points back at the host.
+      DB_HOST: host.docker.internal
+      NODE_ENV: production
+
+    # Docker Desktop on macOS and Windows provides host.docker.internal already.
+    # Linux does not, so this maps the name onto the host's gateway address.
+    # Harmless where it is already defined.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+    ports:
+      # host:container. Change the left number to serve on a different port,
+      # e.g. "8080:3000".
+      - "3000:80"
+
+    # Comes back after a crash and after the machine reboots, but stays down if
+    # you stopped it on purpose.
+    restart: unless-stopped
+
+    # Certificates live on the host and are mounted in read-only, so they are
+    # never copied into the image. Point SSL_KEY_FILE and SSL_CERT_FILE in .env
+    # at /certs/... to use them, and uncomment below.
+    # volumes:
+    #   - ./certs:/certs:ro
+
+    logging:
+      # Without a cap, container logs grow until the disk is full.
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

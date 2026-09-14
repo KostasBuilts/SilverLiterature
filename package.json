@@ -21,6 +21,6 @@
     "express-rate-limit": "^7.4.0",
     "express-session": "^1.18.0",
     "helmet": "^7.1.0",
-    "mssql": "^11.0.1"
+    "mysql2": "^3.11.3"
   }
 }

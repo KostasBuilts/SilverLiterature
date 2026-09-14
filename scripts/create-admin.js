@@ -37,7 +37,7 @@ async function main() {
   const username = await ask('Username: ');
   if (!username) throw new Error('Username is required.');
 
-  const [existing] = await db.query('SELECT id FROM users WHERE username = @username', { username });
+  const [existing] = await db.query('SELECT id FROM users WHERE username = :username', { username });
   if (existing) throw new Error(`"${username}" already exists.`);
 
   const fullName = await ask('Full name: ');
@@ -52,7 +52,7 @@ async function main() {
 
   await db.query(
     `INSERT INTO users (username, password_hash, full_name, role)
-     VALUES (@username, @hash, @fullName, 'admin')`,
+     VALUES (:username, :hash, :fullName, 'admin')`,
     { username, hash: await auth.hashPassword(password), fullName }
   );
 

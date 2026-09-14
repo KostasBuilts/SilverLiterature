@@ -505,16 +505,7 @@ body {
   border: 0;
 }
 
-@media (max-width: 640px) {
-  .pick__row {
-    grid-template-columns: 2.5rem 1fr;
-  }
-  .pick__issue,
-  .pick__qty,
-  .pick__state {
-    grid-column: 2;
-  }
-}
+
 
 /* --- the stock page --- */
 
@@ -602,4 +593,308 @@ body {
 
 .table .nowrap {
   overflow-wrap: normal;
+}
+
+/* ===========================================================================
+   Phones and small tablets
+   ===========================================================================
+   One breakpoint, at 700px. Below it the layout goes to a single column and
+   tables stop being tables — see the note further down.
+
+   Body text stays at 16px. Anything smaller makes iOS Safari zoom in when a
+   field is tapped, which then leaves the page scrolled sideways.
+   =========================================================================== */
+
+/* Nothing should ever push the page wider than the screen. */
+img,
+table {
+  max-width: 100%;
+}
+
+@media (max-width: 700px) {
+  .main {
+    padding: 1rem 0.875rem 2rem;
+  }
+
+  .title {
+    font-size: 1.25rem;
+  }
+
+  /* --- header: brand and sign-out on one line, nav scrolling beneath --- */
+
+  .header {
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem 0.875rem;
+  }
+
+  .header__brand {
+    order: 1;
+  }
+
+  .header__out {
+    order: 2;
+    margin-left: auto;
+    gap: 0.5rem;
+  }
+
+  /* The name is the first thing to go when space is short — the sign-out
+     button beside it still says whose session this is. */
+  .header__out span {
+    display: none;
+  }
+
+  /* A full-width strip that scrolls sideways, rather than five links wrapping
+     into three cramped rows. */
+  .header__nav {
+    order: 3;
+    flex: 0 0 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.25rem;
+    /* The scrollbar itself would eat vertical space and look broken here. */
+    scrollbar-width: none;
+  }
+
+  .header__nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .header__nav a {
+    white-space: nowrap;
+    padding: 0 0.625rem;
+  }
+
+  /* --- one column throughout --- */
+
+  .columns,
+  .cards,
+  .stock-rows {
+    grid-template-columns: 1fr;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  .narrow {
+    max-width: none;
+  }
+
+  /* --- headings with an action beside them --- */
+
+  .bar {
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  /* A primary action is easier to hit spanning the width than tucked in a
+     corner. */
+  .bar .button {
+    width: 100%;
+  }
+
+  .bar > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  /* --- tables become cards ---
+
+     A five-column table cannot be read on a 360px screen, and sideways
+     scrolling hides exactly the columns people came for. So each row turns
+     into its own small card, and every cell carries its heading with it.
+
+     That heading comes from the data-label attribute in the view. Cells
+     without one — a name, a link, a row of buttons — simply fill the width,
+     which is what you want for those. */
+
+  .table thead {
+    display: none;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table tr {
+    background: var(--white);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0.5rem 0.875rem;
+    margin-bottom: 0.625rem;
+  }
+
+  .table td {
+    padding: 0.375rem 0;
+    border-bottom: 0;
+  }
+
+  .table tr td:not(:last-child) {
+    border-bottom: 1px solid var(--page);
+  }
+
+  /* Right alignment and nowrap both stop making sense once a row is a card. */
+  .table td.right,
+  .table td.nowrap {
+    text-align: left;
+    white-space: normal;
+  }
+
+  .table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  /* Actions sit on their own line with room to tap. */
+  .nowrap a,
+  .nowrap .link-button {
+    margin-left: 0;
+    margin-right: 1rem;
+    display: inline-block;
+    padding: 0.375rem 0;
+  }
+
+  /* --- forms --- */
+
+  /* Side-by-side fields become a stack; each one gets the full width rather
+     than being squeezed to a few characters. */
+  .inline-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inline-form .input,
+  .inline-form .button {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+
+  /* Quantities and counts stay small — a full-width box for a two-digit
+     number looks broken and is no easier to use. */
+  .inline-form .input--tiny,
+  .input--tiny {
+    width: 6rem;
+    flex: 0 0 auto;
+  }
+
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions form,
+  .actions .button {
+    width: 100%;
+  }
+
+  .danger-zone {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  /* --- the picking screen --- */
+
+  .pick__row {
+    grid-template-columns: 2.75rem 1fr;
+    gap: 0.375rem 0.625rem;
+    padding: 0.875rem;
+  }
+
+  .pick__what,
+  .pick__issue,
+  .pick__qty,
+  .pick__state {
+    grid-column: 2;
+  }
+
+  .pick__name {
+    font-size: 1rem;
+  }
+
+  /* The tick box spans the whole card, so it stays reachable next to the item
+     however many lines that item takes. */
+  .pick__check {
+    grid-row: 1 / -1;
+    align-self: start;
+    padding-top: 0.125rem;
+  }
+
+  .pick__state .tag {
+    white-space: normal;
+  }
+
+  /* Confirming stays within reach at the bottom of the screen instead of
+     below a list you have to scroll past. */
+  .pick__go {
+    position: sticky;
+    bottom: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding: 0.75rem 0;
+    background: var(--page);
+    box-shadow: 0 -8px 12px -8px rgba(0, 0, 0, 0.18);
+  }
+
+  .pick__go .button {
+    width: 100%;
+  }
+
+  /* --- stock --- */
+
+  .stock-row {
+    justify-content: space-between;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--page);
+  }
+
+  .stock-save {
+    /* Sticks to the bottom rather than the top on a phone, where the thumb is. */
+    top: auto;
+    bottom: 0;
+    padding: 0.75rem 0;
+    box-shadow: 0 -8px 12px -8px rgba(0, 0, 0, 0.18);
+  }
+
+  .stock-save .button {
+    width: 100%;
+  }
+
+  /* --- sign in --- */
+
+  .signin {
+    padding-top: 2vh;
+  }
+
+  .pager {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+/* Very narrow phones. */
+@media (max-width: 360px) {
+  .main {
+    padding: 0.75rem 0.625rem 2rem;
+  }
+
+  .card {
+    padding: 0.875rem;
+  }
 }

@@ -20,8 +20,8 @@
     <tbody>
       <% issues.forEach(function (i) { %>
       <tr>
-        <td><%= i.label %></td>
-        <td class="right <%= i.stock <= 0 ? 'out' : '' %>"><%= i.stock %></td>
+        <td data-label="Issue"><%= i.label %></td>
+        <td class="right <%= i.stock <= 0 ? 'out' : '' %>" data-label="In stock"><%= i.stock %></td>
       </tr>
       <% }) %>
     </tbody>

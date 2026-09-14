@@ -28,16 +28,13 @@ module.exports = {
   ssl: { keyFile: sslKeyFile, certFile: sslCertFile },
 
   db: {
-    server: required('DB_SERVER'),
-    port: Number(process.env.DB_PORT) || 1433,
+    // In a container this is host.docker.internal, which resolves to the
+    // machine running Docker — see docker-compose.yml.
+    host: required('DB_HOST'),
+    port: Number(process.env.DB_PORT) || 3306,
     database: required('DB_NAME'),
     user: required('DB_USER'),
     password: required('DB_PASSWORD'),
-    options: {
-      encrypt: process.env.DB_ENCRYPT !== 'false',
-      // Only for a local server using a self-signed certificate.
-      trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE === 'true',
-    },
   },
 
   sessionSecret: required('SESSION_SECRET'),

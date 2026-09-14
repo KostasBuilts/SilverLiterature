@@ -30,8 +30,8 @@
   <tbody>
     <% rows.forEach(function (r) { %>
     <tr>
-      <td class="nowrap muted"><%= r.at.toISOString().slice(0, 16).replace('T', ' ') %></td>
-      <td class="nowrap"><%= r.userName %></td>
+      <td class="nowrap muted" data-label="When"><%= r.at.toISOString().slice(0, 16).replace('T', ' ') %></td>
+      <td class="nowrap" data-label="Who"><%= r.userName %></td>
       <td>
         <%= r.summary %>
         <span class="tag"><%= r.action %></span>

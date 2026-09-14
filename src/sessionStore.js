@@ -11,7 +11,7 @@ const db = require('./db');
 
 class SqlServerStore extends session.Store {
   get(sid, done) {
-    db.query('SELECT data, expires FROM sessions WHERE session_id = @sid', { sid })
+    db.query('SELECT data, expires FROM sessions WHERE session_id = :sid', { sid })
       .then(([row]) => {
         if (!row) return done(null, null);
         if (new Date(row.expires) < new Date()) {
@@ -24,14 +24,14 @@ class SqlServerStore extends session.Store {
   }
 
   set(sid, data, done) {
-    // MERGE inserts or updates in one statement. Doing it as a SELECT then an
-    // INSERT would let two requests for the same session both insert and clash.
+    // Inserts, or updates the row that is already there, in one statement.
+    // Doing it as a SELECT and then an INSERT would let two requests for the
+    // same session both look, both find nothing, and both try to insert.
     db.query(
-      `MERGE sessions WITH (HOLDLOCK) AS target
-       USING (SELECT @sid AS session_id) AS source ON target.session_id = source.session_id
-       WHEN MATCHED THEN UPDATE SET expires = @expires, data = @data, user_id = @userId
-       WHEN NOT MATCHED THEN INSERT (session_id, expires, data, user_id)
-                              VALUES (@sid, @expires, @data, @userId);`,
+      `INSERT INTO sessions (session_id, expires, data, user_id)
+       VALUES (:sid, :expires, :data, :userId)
+       ON DUPLICATE KEY UPDATE
+         expires = VALUES(expires), data = VALUES(data), user_id = VALUES(user_id)`,
       {
         sid,
         expires: expiryOf(data),
@@ -45,7 +45,7 @@ class SqlServerStore extends session.Store {
   }
 
   destroy(sid, done) {
-    db.query('DELETE FROM sessions WHERE session_id = @sid', { sid })
+    db.query('DELETE FROM sessions WHERE session_id = :sid', { sid })
       .then(() => done(null))
       .catch(done);
   }
@@ -54,7 +54,7 @@ class SqlServerStore extends session.Store {
   // timeout idle-based: using the app keeps you signed in, walking away for
   // half an hour does not.
   touch(sid, data, done) {
-    db.query('UPDATE sessions SET expires = @expires WHERE session_id = @sid', {
+    db.query('UPDATE sessions SET expires = :expires WHERE session_id = :sid', {
       sid,
       expires: expiryOf(data),
     })
@@ -70,7 +70,7 @@ function expiryOf(data) {
 // Expired rows are ignored when read, but would pile up forever without this.
 // app.js calls it hourly.
 async function removeExpired() {
-  await db.query('DELETE FROM sessions WHERE expires < SYSUTCDATETIME()');
+  await db.query('DELETE FROM sessions WHERE expires < UTC_TIMESTAMP()');
 }
 
 module.exports = { SqlServerStore, removeExpired };
