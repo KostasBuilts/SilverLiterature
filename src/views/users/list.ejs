@@ -28,9 +28,9 @@
         <% } %>
         <% if (u.id === user.id) { %><span class="muted">(you)</span><% } %>
       </td>
-      <td><%= u.username %></td>
+      <td data-label="Username"><%= u.username %></td>
 
-      <td>
+      <td data-label="Role">
         <form method="POST" action="/users/<%= u.id %>/role" class="inline-form">
           <input type="hidden" name="_token" value="<%= token %>" />
           <label class="sr-only" for="role<%= u.id %>">Role</label>
@@ -45,7 +45,7 @@
         </form>
       </td>
 
-      <td class="muted">
+      <td class="muted" data-label="Last signed in">
         <%= u.lastLoginAt ? u.lastLoginAt.toISOString().slice(0, 10) : 'Never' %>
       </td>
 

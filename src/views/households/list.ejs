@@ -16,8 +16,8 @@
     <% households.forEach(function (h) { %>
     <tr>
       <td><a href="/households/<%= h.id %>"><%= h.name %></a></td>
-      <td><%= h.phone || '—' %></td>
-      <td><%= h.orders %></td>
+      <td data-label="Phone"><%= h.phone || '—' %></td>
+      <td data-label="Standing orders"><%= h.orders %></td>
       <td class="right"><a href="/households/<%= h.id %>/prepare">Prepare package</a></td>
     </tr>
     <% }) %>

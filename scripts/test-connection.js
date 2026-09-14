@@ -4,15 +4,19 @@
 const db = require('./../src/db');
 
 async function main() {
-  const [info] = await db.query('SELECT DB_NAME() AS name, GETUTCDATE() AS now');
-  console.log(`Connected to "${info.name}" — server time ${info.now.toISOString()}`);
+  const [info] = await db.query('SELECT DATABASE() AS name, UTC_TIMESTAMP() AS now, VERSION() AS version');
+  console.log(`Connected to "${info.name}" on MySQL ${info.version}`);
+  console.log(`Server time (UTC): ${info.now.toISOString()}`);
 
-  const [{ tables }] = await db.query(`
-    SELECT COUNT(*) AS tables FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE'
-  `);
+  // Scoped to this database — without the filter it would count every table on
+  // the whole server.
+  const [{ tables }] = await db.query(
+    `SELECT COUNT(*) AS tables FROM information_schema.tables
+     WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'`
+  );
 
   if (tables === 0) {
-    console.log('No tables found. Run db/schema.sql against this database first.');
+    console.log('No tables found. Load db/schema.sql into this database first.');
     return;
   }
 

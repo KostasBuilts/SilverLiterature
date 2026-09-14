@@ -19,10 +19,10 @@
         <a href="/publications/<%= p.id %>"><%= p.name %></a>
         <% if (p.font === 'large') { %><span class="tag">Large print</span><% } %>
       </td>
-      <td><%= p.kind %></td>
-      <td><%= p.language %></td>
-      <td class="right"><%= p.issues %></td>
-      <td class="right"><%= p.stock %></td>
+      <td data-label="Kind"><%= p.kind %></td>
+      <td data-label="Language"><%= p.language %></td>
+      <td class="right" data-label="Issues"><%= p.issues %></td>
+      <td class="right" data-label="In stock"><%= p.stock %></td>
     </tr>
     <% }) %>
   </tbody>

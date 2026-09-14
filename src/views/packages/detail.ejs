@@ -31,8 +31,8 @@
           <%= i.publication %>
           <span class="muted">(<%= i.language %><% if (i.font === 'large') { %>, large print<% } %>)</span>
         </td>
-        <td><%= i.issue %></td>
-        <td class="right"><%= i.quantity %></td>
+        <td data-label="Issue"><%= i.issue %></td>
+        <td class="right" data-label="Copies"><%= i.quantity %></td>
       </tr>
       <% }) %>
     </tbody>
