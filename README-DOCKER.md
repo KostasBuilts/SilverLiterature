@@ -1,88 +1,26 @@
 # Running the app in a container
 
-MySQL stays on the host. Only the web app is containerised, so you can rebuild,
-replace or delete the container as often as you like and the data is never at
-risk.
+The app and its SQLite database run in one container. There is no database
+server to install or configure. The database file is kept in a Docker volume,
+outside the container, so you can rebuild, replace or delete the container and
+the data stays.
 
-```
-┌─────────── host machine ───────────┐
-│                                    │
-│   MySQL  :3306                     │
-│      ▲                             │
-│      │ host.docker.internal        │
-│   ┌──┴──────────────────────┐      │
-│   │ container               │      │
-│   │   SilverLiterature :3000│◄─────┼── browser
-│   └─────────────────────────┘      │
-└────────────────────────────────────┘
-```
-
-## 1. Let MySQL accept connections from the container
-
-This is the step that catches people out. A container is not "localhost" as far
-as MySQL is concerned — it arrives looking like a machine on the network, and a
-default MySQL install refuses that twice over.
-
-**Listen beyond localhost.** Most installs bind to `127.0.0.1`, which nothing
-outside the host can reach. In `my.cnf` (`/etc/mysql/my.cnf`,
-`/etc/my.cnf`, or `$(brew --prefix)/etc/my.cnf` on macOS):
-
-```ini
-[mysqld]
-bind-address = 0.0.0.0
-```
-
-Then restart MySQL. Check it took effect:
-
-```bash
-ss -lntp | grep 3306      # Linux
-lsof -nP -iTCP:3306 -sTCP:LISTEN   # macOS
-```
-
-You want `0.0.0.0:3306`, not `127.0.0.1:3306`.
-
-> Binding to `0.0.0.0` means anything that can reach the machine can reach
-> MySQL. On a development VM that is fine. On anything exposed to a wider
-> network, either bind to the Docker bridge address only (`172.17.0.1` by
-> default on Linux) or put a firewall rule in front of port 3306.
-
-**Let the user in from outside.** A grant for `'user'@'localhost'` will not
-match a connection from a container. Create the account for any host:
-
-```sql
-CREATE DATABASE IF NOT EXISTS silverliterature
-  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-
-CREATE USER 'silverliterature'@'%' IDENTIFIED BY 'a-strong-password';
-GRANT ALL PRIVILEGES ON silverliterature.* TO 'silverliterature'@'%';
-FLUSH PRIVILEGES;
-```
-
-Use a real password and put the same one in `.env`. `'%'` means "from anywhere";
-to be stricter, use the Docker subnet instead, e.g. `'silverliterature'@'172.%'`.
-
-## 2. Load the schema
-
-```bash
-mysql -u silverliterature -p silverliterature < db/schema.sql
-```
-
-## 3. Configure
+## 1. Configure
 
 ```bash
 cp .env.example .env
 ```
 
-Fill in `DB_NAME`, `DB_USER`, `DB_PASSWORD`, and generate a session secret:
+Set `SESSION_SECRET`. Generate one with:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-Leave `DB_HOST` as it is — compose overrides it with `host.docker.internal`
-automatically.
+If you are bringing data over from SQL Server, do that next (see below) before
+starting the app.
 
-## 4. Start it
+## 2. Start it
 
 ```bash
 docker compose up -d --build
@@ -90,14 +28,62 @@ docker compose logs -f
 ```
 
 Open `http://localhost:3000`. From another machine, use the host's IP address.
+The tables are created on the first start.
 
-## 5. Create the first administrator
+## 3. Create the first administrator
 
 ```bash
 docker compose exec app npm run create-admin
 ```
 
 It asks for a username and password at the prompt.
+
+## HTTPS
+
+Point `SSL_KEY_FILE` and `SSL_CERT_FILE` in `.env` at the certificate files on
+this machine (see `README-SSL.md`), then add the second compose file:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+```
+
+The container runs as an unprivileged user, so on Linux the key file must be
+readable by user id 1000.
+
+## Where the data is
+
+In the volume `silverliterature_data`. Stopping, restarting, rebuilding and
+`docker compose down` all keep it. **`docker compose down -v` deletes it.**
+
+## Backing up
+
+A volume is not a backup. This writes a consistent copy while the app is
+running and brings it out of the container:
+
+```bash
+docker compose exec app node -e "new (require('node:sqlite').DatabaseSync)('data/silverliterature.db').exec(\"VACUUM INTO 'data/backup.db'\")"
+docker compose cp app:/app/data/backup.db ./backup.db
+docker compose exec app rm data/backup.db
+```
+
+## Moving data from SQL Server
+
+On the Windows machine that can reach SQL Server, do this **before the
+container is first started**. The import signs in as your Windows account and
+only reads from SQL Server.
+
+```powershell
+npm install
+$env:DB_PATH = 'data/import.db'
+node scripts/import-from-sqlserver.js
+Remove-Item Env:DB_PATH
+docker compose build
+docker compose run --rm -v "./data/import.db:/import.db:ro" app sh -c "test ! -e data/silverliterature.db && cp /import.db data/silverliterature.db && echo Imported || echo 'A database is already there. Nothing was changed.'"
+docker compose up -d
+```
+
+There is no importer for MySQL. If a MySQL database holds data you need, keep it
+until that has been copied.
 
 ## Everyday commands
 
@@ -107,35 +93,10 @@ It asks for a username and password at the prompt.
 | Stop | `docker compose down` |
 | Rebuild after a code change | `docker compose up -d --build` |
 | Logs | `docker compose logs -f` |
-| Check the database connection | `docker compose exec app npm run test:connection` |
-| Check the schema matches the code | `docker compose exec app sh -c 'echo skip'` (run `db/check-schema.sql` against MySQL on the host instead) |
+| Check the database | `docker compose exec app npm run test:connection` |
 | A shell inside the container | `docker compose exec app sh` |
-
-## When it will not connect
-
-Run the built-in check first — it reports the real error rather than a blank page:
-
-```bash
-docker compose exec app npm run test:connection
-```
-
-| Message | Cause |
-|---|---|
-| `ECONNREFUSED` | MySQL is not listening beyond localhost. See step 1. |
-| `ETIMEDOUT` | A firewall is blocking 3306, or `host.docker.internal` does not resolve. On Linux confirm the `extra_hosts` line in `docker-compose.yml` is present. |
-| `Access denied for user` | The grant is for `@'localhost'` only. See step 1. |
-| `Unknown database` | The database has not been created, or `DB_NAME` is wrong. |
-| `ER_NOT_SUPPORTED_AUTH_MODE` | An older client against MySQL 8's default auth. `mysql2` handles this, so it usually means something else is connecting — check you are not pointing at an old MSSQL setting. |
-
-To see what the container can actually reach:
-
-```bash
-docker compose exec app sh -c "getent hosts host.docker.internal"
-```
 
 ## A note on time
 
-The container runs in UTC, and the app stores every timestamp in UTC
-deliberately. Dates shown in the app are UTC, which may differ from your local
-clock by a few hours. That is intended — it keeps a timestamp meaning the same
-thing no matter which machine reads it.
+The app stores and shows every timestamp in UTC, which may differ from your
+local clock by a few hours.

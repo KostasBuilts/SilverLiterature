@@ -33,7 +33,7 @@ async function signIn(username, password) {
   const [user] = await db.query(
     `SELECT id, username, full_name AS fullName, role, password_hash AS passwordHash,
             is_active AS isActive, locked_until AS lockedUntil
-     FROM users WHERE username = :username`,
+     FROM users WHERE username = @username`,
     { username }
   );
 
@@ -57,9 +57,9 @@ async function signIn(username, password) {
 
   await db.query(
     `UPDATE users
-     SET failed_login_attempts = 0, locked_until = NULL, last_login_at = UTC_TIMESTAMP()
-     WHERE id = :id`,
-    { id: user.id }
+     SET failed_login_attempts = 0, locked_until = NULL, last_login_at = @now
+     WHERE id = @id`,
+    { id: user.id, now: new Date() }
   );
 
   return { id: user.id, username: user.username, fullName: user.fullName, role: user.role };
@@ -72,25 +72,19 @@ async function signIn(username, password) {
  * guesses are spread across many machines to slip past the rate limit.
  */
 async function countFailure(userId) {
-  // The increment and the read back happen on one connection inside a
-  // transaction. The UPDATE locks the row until it commits, so two failures
-  // arriving together are counted one after the other rather than both reading
-  // the same old number and undercounting.
-  const attempts = await db.transaction(async (run) => {
-    await run(
-      'UPDATE users SET failed_login_attempts = failed_login_attempts + 1 WHERE id = :id',
-      { id: userId }
-    );
-    const [row] = await run(
-      'SELECT failed_login_attempts AS attempts FROM users WHERE id = :id',
-      { id: userId }
-    );
-    return row?.attempts ?? 0;
-  });
+  // Reading the new total from the UPDATE itself, rather than with a separate
+  // SELECT afterwards, means two simultaneous failures cannot both read the
+  // same old number and undercount.
+  const [row] = await db.query(
+    `UPDATE users SET failed_login_attempts = failed_login_attempts + 1
+     WHERE id = @id
+     RETURNING failed_login_attempts AS attempts`,
+    { id: userId }
+  );
 
-  if (attempts >= config.maxFailedLogins) {
+  if (row && row.attempts >= config.maxFailedLogins) {
     await db.query(
-      `UPDATE users SET locked_until = :until, failed_login_attempts = 0 WHERE id = :id`,
+      `UPDATE users SET locked_until = @until, failed_login_attempts = 0 WHERE id = @id`,
       { id: userId, until: new Date(Date.now() + config.lockoutMinutes * 60 * 1000) }
     );
   }

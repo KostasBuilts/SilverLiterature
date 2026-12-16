@@ -43,7 +43,7 @@ router.post('/users', async (req, res, next) => {
 
     await db.query(
       `INSERT INTO users (username, password_hash, full_name, role)
-       VALUES (:username, :hash, :fullName, :role)`,
+       VALUES (@username, @hash, @fullName, @role)`,
       { username, hash: await auth.hashPassword(password), fullName, role }
     );
     await activity.log(req, 'user.created', `Created ${role} account "${username}" for ${fullName}`);
@@ -74,8 +74,8 @@ router.post('/users/:id/role', async (req, res, next) => {
       throw conflict('You cannot remove your own administrator access. Ask another administrator.');
     }
 
-    const [target] = await db.query('SELECT username FROM users WHERE id = :id', { id });
-    await db.query('UPDATE users SET role = :role WHERE id = :id', { id, role });
+    const [target] = await db.query('SELECT username FROM users WHERE id = @id', { id });
+    await db.query('UPDATE users SET role = @role WHERE id = @id', { id, role });
     await activity.log(req, 'user.role_changed', `Made "${target?.username ?? id}" a ${role}`);
     res.redirect('/users?done=updated');
   } catch (err) {
@@ -93,12 +93,12 @@ router.post('/users/:id/active', async (req, res, next) => {
     }
 
     await db.transaction(async (run) => {
-      await run('UPDATE users SET is_active = :active WHERE id = :id', { id, active: active ? 1 : 0 });
+      await run('UPDATE users SET is_active = @active WHERE id = @id', { id, active: active ? 1 : 0 });
       // Someone switched off should stop being signed in straight away, not
       // whenever their session happens to expire.
-      if (!active) await run('DELETE FROM sessions WHERE user_id = :id', { id });
+      if (!active) await run('DELETE FROM sessions WHERE user_id = @id', { id });
 
-      const [target] = await run('SELECT username FROM users WHERE id = :id', { id });
+      const [target] = await run('SELECT username FROM users WHERE id = @id', { id });
       await activity.log(
         req, active ? 'user.enabled' : 'user.disabled',
         `${active ? 'Turned on' : 'Turned off'} account "${target?.username ?? id}"`,
@@ -114,7 +114,7 @@ router.post('/users/:id/active', async (req, res, next) => {
 
 router.get('/users/:id/password', async (req, res, next) => {
   try {
-    const [target] = await db.query('SELECT id, full_name AS fullName FROM users WHERE id = :id', {
+    const [target] = await db.query('SELECT id, full_name AS fullName FROM users WHERE id = @id', {
       id: Number(req.params.id),
     });
     if (!target) throw notFound('No such user.');
@@ -137,24 +137,27 @@ router.post('/users/:id/password', async (req, res, next) => {
     if (password.length < MIN_PASSWORD) throw badRequest(`Password must be at least ${MIN_PASSWORD} characters.`);
     if (password !== req.body.confirm) throw badRequest('The passwords do not match.');
 
+    // Hashed before the transaction, which holds up other requests while open.
+    const hash = await auth.hashPassword(password);
+
     await db.transaction(async (run) => {
       await run(
-        `UPDATE users SET password_hash = :hash, failed_login_attempts = 0, locked_until = NULL
-         WHERE id = :id`,
-        { id, hash: await auth.hashPassword(password) }
+        `UPDATE users SET password_hash = @hash, failed_login_attempts = 0, locked_until = NULL
+         WHERE id = @id`,
+        { id, hash }
       );
       // Sign them out everywhere, so an old session cannot outlive the old
       // password.
-      await run('DELETE FROM sessions WHERE user_id = :id', { id });
+      await run('DELETE FROM sessions WHERE user_id = @id', { id });
 
-      const [target] = await run('SELECT username FROM users WHERE id = :id', { id });
+      const [target] = await run('SELECT username FROM users WHERE id = @id', { id });
       await activity.log(req, 'user.password_reset', `Reset the password for "${target?.username ?? id}"`, run);
     });
 
     res.redirect('/users?done=password');
   } catch (err) {
     if (err.status === 400) {
-      const [target] = await db.query('SELECT id, full_name AS fullName FROM users WHERE id = :id', { id });
+      const [target] = await db.query('SELECT id, full_name AS fullName FROM users WHERE id = @id', { id });
       return res.status(400).render('users/password', {
         title: 'Reset password',
         target: target ?? { id, fullName: '' },
@@ -170,11 +173,11 @@ router.post('/users/:id/password', async (req, res, next) => {
 router.post('/users/:id/unlock', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const [user] = await db.query('SELECT id, username FROM users WHERE id = :id', { id });
+    const [user] = await db.query('SELECT id, username FROM users WHERE id = @id', { id });
     if (!user) throw notFound('No such user.');
 
     await db.query(
-      'UPDATE users SET locked_until = NULL, failed_login_attempts = 0 WHERE id = :id',
+      'UPDATE users SET locked_until = NULL, failed_login_attempts = 0 WHERE id = @id',
       { id }
     );
     await activity.log(req, 'user.unlocked', `Unlocked account "${user.username}"`);

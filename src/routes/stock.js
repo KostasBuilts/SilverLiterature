@@ -72,14 +72,14 @@ router.post('/stock', async (req, res, next) => {
       // Each count is logged with what it was before, so a wrong entry can be
       // traced back rather than merely noticed.
       const labels = await db.query(
-        `SELECT i.id, CONCAT(p.name, ' (', p.language, ') ', i.label) AS label
+        `SELECT i.id, p.name || ' (' || p.language || ') ' || i.label AS label
          FROM publication_issues i JOIN publications p ON p.id = i.publication_id`
       );
       const nameOf = new Map(labels.map((r) => [r.id, r.label]));
 
       await db.transaction(async (run) => {
         for (const change of changes) {
-          await run('UPDATE publication_issues SET stock = :stock WHERE id = :issueId', change);
+          await run('UPDATE publication_issues SET stock = @stock WHERE id = @issueId', change);
           await activity.log(
             req, 'stock.changed',
             `${nameOf.get(change.issueId) ?? 'Issue ' + change.issueId}: ` +

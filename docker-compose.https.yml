@@ -1,0 +1,23 @@
+# Serves https, using the certificate that SSL_KEY_FILE and SSL_CERT_FILE in
+# .env point to on this machine. See README-SSL.md.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+
+services:
+  app:
+    environment:
+      SSL_KEY_FILE: /certs/key.pem
+      SSL_CERT_FILE: /certs/cert.pem
+    volumes:
+      - type: bind
+        source: ${SSL_KEY_FILE:?Set SSL_KEY_FILE in .env}
+        target: /certs/key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SSL_CERT_FILE:?Set SSL_CERT_FILE in .env}
+        target: /certs/cert.pem
+        read_only: true
+        bind:
+          create_host_path: false

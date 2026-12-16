@@ -33,13 +33,14 @@ router.get('/households/new', (req, res) => {
 router.post('/households', async (req, res, next) => {
   try {
     const fields = readForm(req.body);
-    const created = await db.query(
+    const [row] = await db.query(
       `INSERT INTO households (name, address, phone, notes)
-       VALUES (:name, :address, :phone, :notes)`,
+       VALUES (@name, @address, @phone, @notes)
+       RETURNING id`,
       fields
     );
     await activity.log(req, 'household.created', `Added household "${fields.name}"`);
-    res.redirect(`/households/${created.insertId}`);
+    res.redirect(`/households/${row.id}`);
   } catch (err) {
     if (err.status === 400) {
       return res.status(400).render('households/form', {
@@ -56,22 +57,22 @@ router.get('/households/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
 
-    const [household] = await db.query('SELECT * FROM households WHERE id = :id', { id });
+    const [household] = await db.query('SELECT * FROM households WHERE id = @id', { id });
     if (!household) throw notFound('No such household.');
 
     const [publishers, orders, packages, dueNow, publications] = await Promise.all([
-      db.query('SELECT id, name FROM publishers WHERE household_id = :id AND is_active = 1 ORDER BY name', { id }),
+      db.query('SELECT id, name FROM publishers WHERE household_id = @id AND is_active = 1 ORDER BY name', { id }),
       db.query(
         `SELECT s.id, s.quantity, p.name, p.language, p.font
          FROM standing_orders s
          JOIN publications p ON p.id = s.publication_id
-         WHERE s.household_id = :id AND s.is_active = 1
+         WHERE s.household_id = @id AND s.is_active = 1
          ORDER BY p.name`,
         { id }
       ),
       db.query(
         `SELECT id, status, prepared_at AS preparedAt, closed_at AS closedAt
-         FROM packages WHERE household_id = :id ORDER BY prepared_at DESC LIMIT 20`,
+         FROM packages WHERE household_id = @id ORDER BY prepared_at DESC LIMIT 20`,
         { id }
       ),
       due.forHousehold(id),
@@ -80,14 +81,14 @@ router.get('/households/:id', async (req, res, next) => {
         `SELECT p.id, p.name, p.language, p.font FROM publications p
          WHERE p.is_active = 1
            AND NOT EXISTS (SELECT 1 FROM standing_orders s
-                           WHERE s.publication_id = p.id AND s.household_id = :id AND s.is_active = 1)
+                           WHERE s.publication_id = p.id AND s.household_id = @id AND s.is_active = 1)
          ORDER BY p.name`,
         { id }
       ),
     ]);
 
     const [open] = await db.query(
-      `SELECT id FROM packages WHERE household_id = :id AND status = 'prepared' LIMIT 1`,
+      `SELECT id FROM packages WHERE household_id = @id AND status = 'prepared' LIMIT 1`,
       { id }
     );
 
@@ -108,7 +109,7 @@ router.get('/households/:id', async (req, res, next) => {
 
 router.get('/households/:id/edit', async (req, res, next) => {
   try {
-    const [household] = await db.query('SELECT * FROM households WHERE id = :id', { id: Number(req.params.id) });
+    const [household] = await db.query('SELECT * FROM households WHERE id = @id', { id: Number(req.params.id) });
     if (!household) throw notFound('No such household.');
     res.render('households/form', { title: `Edit ${household.name}`, household, error: null });
   } catch (err) {
@@ -121,8 +122,8 @@ router.post('/households/:id', async (req, res, next) => {
   try {
     const fields = readForm(req.body);
     await db.query(
-      `UPDATE households SET name = :name, address = :address, phone = :phone, notes = :notes
-       WHERE id = :id`,
+      `UPDATE households SET name = @name, address = @address, phone = @phone, notes = @notes
+       WHERE id = @id`,
       { ...fields, id }
     );
     await activity.log(req, 'household.updated', `Edited household "${fields.name}"`);
@@ -144,8 +145,8 @@ router.post('/households/:id', async (req, res, next) => {
 router.post('/households/:id/deactivate', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const [h] = await db.query('SELECT name FROM households WHERE id = :id', { id });
-    await db.query('UPDATE households SET is_active = 0 WHERE id = :id', { id });
+    const [h] = await db.query('SELECT name FROM households WHERE id = @id', { id });
+    await db.query('UPDATE households SET is_active = 0 WHERE id = @id', { id });
     await activity.log(req, 'household.deactivated', `Deactivated household "${h?.name ?? id}"`);
     res.redirect('/households');
   } catch (err) {
@@ -160,7 +161,7 @@ router.post('/households/:id/publishers', async (req, res, next) => {
   try {
     const name = (req.body.name ?? '').trim();
     if (!name) throw badRequest('Enter a name.');
-    await db.query('INSERT INTO publishers (household_id, name) VALUES (:id, :name)', { id, name });
+    await db.query('INSERT INTO publishers (household_id, name) VALUES (@id, @name)', { id, name });
     await activity.log(req, 'publisher.added', `Added "${name}" to a household`);
     res.redirect(`/households/${id}`);
   } catch (err) {
@@ -170,13 +171,12 @@ router.post('/households/:id/publishers', async (req, res, next) => {
 
 router.post('/publishers/:id/remove', async (req, res, next) => {
   try {
-    const id = Number(req.params.id);
-    // MySQL cannot hand back the row it just changed, so read the details first.
     const [row] = await db.query(
-      'SELECT household_id AS householdId, name FROM publishers WHERE id = :id',
-      { id }
+      `UPDATE publishers SET is_active = 0
+       WHERE id = @id
+       RETURNING household_id AS householdId, name`,
+      { id: Number(req.params.id) }
     );
-    await db.query('UPDATE publishers SET is_active = 0 WHERE id = :id', { id });
     await activity.log(req, 'publisher.removed', `Removed "${row?.name ?? ''}" from a household`);
     res.redirect(`/households/${row?.householdId ?? ''}`);
   } catch (err) {
@@ -196,12 +196,12 @@ router.post('/households/:id/orders', async (req, res, next) => {
 
     await db.query(
       `INSERT INTO standing_orders (household_id, publication_id, quantity)
-       VALUES (:id, :publicationId, :quantity)`,
+       VALUES (@id, @publicationId, @quantity)`,
       { id, publicationId, quantity }
     );
     const [info] = await db.query(
       `SELECT h.name AS household, p.name AS publication
-       FROM households h, publications p WHERE h.id = :id AND p.id = :publicationId`,
+       FROM households h, publications p WHERE h.id = @id AND p.id = @publicationId`,
       { id, publicationId }
     );
     await activity.log(
@@ -226,10 +226,10 @@ router.post('/orders/:id/remove', async (req, res, next) => {
        FROM standing_orders s
        JOIN households h ON h.id = s.household_id
        JOIN publications p ON p.id = s.publication_id
-       WHERE s.id = :id`,
+       WHERE s.id = @id`,
       { id }
     );
-    await db.query('UPDATE standing_orders SET is_active = 0 WHERE id = :id', { id });
+    await db.query('UPDATE standing_orders SET is_active = 0 WHERE id = @id', { id });
     await activity.log(
       req, 'order.removed',
       `Ended standing order for ${before?.publication ?? ''} at "${before?.household ?? ''}"`

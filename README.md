@@ -291,6 +291,26 @@ History updates automatically
 
 ---
 
+# Running it
+
+In a container: see [README-DOCKER.md](README-DOCKER.md).
+
+Without one, with Node 24 or newer:
+
+```bash
+npm install
+npm run create-admin
+npm start
+```
+
+The database is the file `data/silverliterature.db`, created on first start. It
+is separate from the one a container uses.
+
+To bring data over from SQL Server without a container, run
+`node scripts/import-from-sqlserver.js` on the Windows machine that can reach it.
+
+---
+
 # Technology
 
 Backend
@@ -306,7 +326,7 @@ Frontend
 
 Database
 
-- MySQL
+- SQLite (built into Node, no database server)
 
 Authentication
 

@@ -18,13 +18,13 @@ router.get('/households/:id/prepare', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
 
-    const [household] = await db.query('SELECT id, name FROM households WHERE id = :id', { id });
+    const [household] = await db.query('SELECT id, name FROM households WHERE id = @id', { id });
     if (!household) throw notFound('No such household.');
 
     // One package at a time per household, otherwise two half-made packages
     // could both claim the same issue.
     const [open] = await db.query(
-      `SELECT id FROM packages WHERE household_id = :id AND status = 'prepared' LIMIT 1`,
+      `SELECT id FROM packages WHERE household_id = @id AND status = 'prepared' LIMIT 1`,
       { id }
     );
     if (open) return res.redirect(`/packages/${open.id}`);
@@ -48,14 +48,14 @@ router.post('/households/:id/prepare', async (req, res, next) => {
 
     const packageId = await db.transaction(async (run) => {
       const [open] = await run(
-        `SELECT id FROM packages WHERE household_id = :householdId AND status = 'prepared' LIMIT 1`,
+        `SELECT id FROM packages WHERE household_id = @householdId AND status = 'prepared' LIMIT 1`,
         { householdId }
       );
       if (open) throw conflict('A package for this household is already waiting.');
 
-      const pkg = await run(
-        `INSERT INTO packages (household_id, prepared_by)
-         VALUES (:householdId, :userId)`,
+      const [pkg] = await run(
+        `INSERT INTO packages (household_id, prepared_by) VALUES (@householdId, @userId)
+         RETURNING id`,
         { householdId, userId: req.session.user.id }
       );
 
@@ -72,31 +72,30 @@ router.post('/households/:id/prepare', async (req, res, next) => {
         // count would go negative. Checking first and subtracting after would
         // leave a gap in which another assistant could take the last copies.
         const taken = await run(
-          `UPDATE publication_issues SET stock = stock - :quantity
-           WHERE id = :issueId AND stock >= :quantity`,
+          `UPDATE publication_issues SET stock = stock - @quantity
+           WHERE id = @issueId AND stock >= @quantity
+           RETURNING id`,
           item
         );
-        // Nothing changed means the WHERE clause refused it — there were fewer
-        // copies left than asked for.
-        if (taken.affectedRows === 0) {
+        if (taken.length === 0) {
           throw conflict('There are not enough copies left of one of these issues. Reload and try again.');
         }
 
         await run(
           `INSERT INTO package_items (package_id, issue_id, quantity)
-           VALUES (:packageId, :issueId, :quantity)`,
-          { packageId: pkg.insertId, ...item }
+           VALUES (@packageId, @issueId, @quantity)`,
+          { packageId: pkg.id, ...item }
         );
       }
 
-      const [h] = await run('SELECT name FROM households WHERE id = :householdId', { householdId });
+      const [h] = await run('SELECT name FROM households WHERE id = @householdId', { householdId });
       await activity.log(
         req, 'package.prepared',
         `Made up a package of ${chosen.length} item${chosen.length === 1 ? '' : 's'} for "${h?.name ?? ''}"`,
         run
       );
 
-      return pkg.insertId;
+      return pkg.id;
     });
 
     res.redirect(`/packages/${packageId}`);
@@ -114,7 +113,7 @@ router.get('/packages/:id', async (req, res, next) => {
        FROM packages p
        JOIN households h ON h.id = p.household_id
        JOIN users u ON u.id = p.prepared_by
-       WHERE p.id = :id`,
+       WHERE p.id = @id`,
       { id }
     );
     if (!pkg) throw notFound('No such package.');
@@ -124,7 +123,7 @@ router.get('/packages/:id', async (req, res, next) => {
        FROM package_items pi
        JOIN publication_issues i ON i.id = pi.issue_id
        JOIN publications pub ON pub.id = i.publication_id
-       WHERE pi.package_id = :id
+       WHERE pi.package_id = @id
        ORDER BY pub.name`,
       { id }
     );
@@ -149,31 +148,31 @@ async function close(req, res, next, status) {
 
     await db.transaction(async (run) => {
       const changed = await run(
-        `UPDATE packages SET status = :status, closed_at = UTC_TIMESTAMP(), failure_reason = :reason
-         WHERE id = :id AND status = 'prepared'`,
-        { id, status, reason }
+        `UPDATE packages SET status = @status, closed_at = @now, failure_reason = @reason
+         WHERE id = @id AND status = 'prepared'
+         RETURNING id`,
+        { id, status, reason, now: new Date() }
       );
 
       // Nothing changed means it was already closed, quite possibly in another
       // tab. Stopping here also prevents cancelling twice and returning the same
       // copies to stock twice over.
-      if (changed.affectedRows === 0) throw conflict('This package has already been closed.');
+      if (changed.length === 0) throw conflict('This package has already been closed.');
 
       // Cancelling puts the literature back on the shelf. Delivered and failed
       // do not: in both cases it has genuinely left, and a failed delivery is
       // still sitting in the bag waiting for another attempt.
       if (status === 'cancelled') {
         await run(
-          `UPDATE publication_issues i
-           JOIN package_items pi ON pi.issue_id = i.id
-           SET i.stock = i.stock + pi.quantity
-           WHERE pi.package_id = :id`,
+          `UPDATE publication_issues SET stock = stock + pi.quantity
+           FROM package_items pi
+           WHERE pi.issue_id = publication_issues.id AND pi.package_id = @id`,
           { id }
         );
       }
 
       const [h] = await run(
-        `SELECT h.name FROM packages p JOIN households h ON h.id = p.household_id WHERE p.id = :id`,
+        `SELECT h.name FROM packages p JOIN households h ON h.id = p.household_id WHERE p.id = @id`,
         { id }
       );
       const wording = { delivered: 'Delivered to', failed: 'Could not deliver to', cancelled: 'Cancelled the package for' };
@@ -194,11 +193,11 @@ async function close(req, res, next, status) {
 async function stillDue(run, householdId, issueId) {
   const rows = await run(
     `SELECT 1 AS ok FROM publication_issues i
-     WHERE i.id = :issueId
+     WHERE i.id = @issueId
        AND NOT EXISTS (
          SELECT 1 FROM package_items pi
          JOIN packages pk ON pk.id = pi.package_id
-         WHERE pi.issue_id = i.id AND pk.household_id = :householdId AND pk.status <> 'cancelled'
+         WHERE pi.issue_id = i.id AND pk.household_id = @householdId AND pk.status <> 'cancelled'
        )`,
     { householdId, issueId }
   );

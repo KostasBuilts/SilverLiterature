@@ -47,9 +47,10 @@ router.post('/publications', async (req, res, next) => {
     const fields = readForm(req.body);
 
     const id = await db.transaction(async (run) => {
-      const created = await run(
+      const [row] = await run(
         `INSERT INTO publications (name, language, kind, font, is_periodical)
-         VALUES (:name, :language, :kind, :font, :isPeriodical)`,
+         VALUES (@name, @language, @kind, @font, @isPeriodical)
+         RETURNING id`,
         fields
       );
 
@@ -58,11 +59,11 @@ router.post('/publications', async (req, res, next) => {
       // 'Standard' issue means no query anywhere needs a special case for books.
       if (!fields.isPeriodical) {
         await run(
-          `INSERT INTO publication_issues (publication_id, label, sort_order) VALUES (:id, 'Standard', 0)`,
-          { id: created.insertId }
+          `INSERT INTO publication_issues (publication_id, label, sort_order) VALUES (@id, 'Standard', 0)`,
+          { id: row.id }
         );
       }
-      return created.insertId;
+      return row.id;
     });
 
     await activity.log(
@@ -71,7 +72,7 @@ router.post('/publications', async (req, res, next) => {
     );
     res.redirect(`/publications/${id}`);
   } catch (err) {
-    if (err.status === 400 || isDuplicate(err)) {
+    if (err.status === 400 || db.isDuplicate(err)) {
       return res.status(400).render('publications/form', {
         title: 'New publication',
         publication: req.body,
@@ -89,12 +90,12 @@ router.get('/publications/:id', async (req, res, next) => {
   try {
     const id = Number(req.params.id);
 
-    const [publication] = await db.query('SELECT * FROM publications WHERE id = :id', { id });
+    const [publication] = await db.query('SELECT * FROM publications WHERE id = @id', { id });
     if (!publication) throw notFound('No such publication.');
 
     const issues = await db.query(
       `SELECT id, label, stock FROM publication_issues
-       WHERE publication_id = :id ORDER BY sort_order DESC`,
+       WHERE publication_id = @id ORDER BY sort_order DESC`,
       { id }
     );
 
@@ -131,7 +132,7 @@ router.post('/publications/:id/issues', async (req, res, next) => {
 
     await db.query(
       `INSERT INTO publication_issues (publication_id, label, sort_order, stock)
-       VALUES (:id, :label, :sortOrder, :stock)`,
+       VALUES (@id, @label, @sortOrder, @stock)`,
       {
         id,
         label: `${MONTHS[month - 1]} ${year}`,
@@ -140,14 +141,14 @@ router.post('/publications/:id/issues', async (req, res, next) => {
         stock,
       }
     );
-    const [pub] = await db.query('SELECT name, language FROM publications WHERE id = :id', { id });
+    const [pub] = await db.query('SELECT name, language FROM publications WHERE id = @id', { id });
     await activity.log(
       req, 'issue.added',
       `Added ${MONTHS[month - 1]} ${year} of ${pub?.name ?? ''} (${pub?.language ?? ''}) with ${stock} copies`
     );
     res.redirect(`/publications/${id}`);
   } catch (err) {
-    if (isDuplicate(err)) return next(badRequest('That month has already been added.'));
+    if (db.isDuplicate(err)) return next(badRequest('That month has already been added.'));
     next(err);
   }
 });
@@ -162,27 +163,27 @@ router.post('/publications/:id/issues', async (req, res, next) => {
 router.post('/publications/:id/remove', async (req, res, next) => {
   const id = Number(req.params.id);
   try {
-    const [pub] = await db.query('SELECT name, language FROM publications WHERE id = :id', { id });
+    const [pub] = await db.query('SELECT name, language FROM publications WHERE id = @id', { id });
     const [used] = await db.query(
       `SELECT 1 AS inUse
        FROM package_items pi
        JOIN publication_issues i ON i.id = pi.issue_id
-       WHERE i.publication_id = :id
+       WHERE i.publication_id = @id
        LIMIT 1`,
       { id }
     );
 
     if (used) {
       await db.transaction(async (run) => {
-        await run('UPDATE publications SET is_active = 0 WHERE id = :id', { id });
+        await run('UPDATE publications SET is_active = 0 WHERE id = @id', { id });
         // Stop it appearing in future packages too.
-        await run('UPDATE standing_orders SET is_active = 0 WHERE publication_id = :id', { id });
+        await run('UPDATE standing_orders SET is_active = 0 WHERE publication_id = @id', { id });
       });
     } else {
       await db.transaction(async (run) => {
-        await run('DELETE FROM standing_orders WHERE publication_id = :id', { id });
+        await run('DELETE FROM standing_orders WHERE publication_id = @id', { id });
         // publication_issues goes with it, through ON DELETE CASCADE.
-        await run('DELETE FROM publications WHERE id = :id', { id });
+        await run('DELETE FROM publications WHERE id = @id', { id });
       });
     }
 
@@ -216,7 +217,5 @@ function readForm(body) {
 
   return { name, language, kind, font, isPeriodical: catalog.isMonthly(kind) ? 1 : 0 };
 }
-
-const isDuplicate = db.isDuplicate;
 
 module.exports = router;

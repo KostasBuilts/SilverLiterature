@@ -8,6 +8,10 @@ const app = require('./app');
 const config = require('./config');
 const db = require('./db');
 
+// Open the database now, so a problem with it stops the app at startup rather
+// than showing up on the first request.
+db.open();
+
 const server = config.useHttps
   ? https.createServer(
       { key: fs.readFileSync(config.ssl.keyFile), cert: fs.readFileSync(config.ssl.certFile) },

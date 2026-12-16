@@ -23,7 +23,7 @@
 const db = require('./db');
 
 // "The oldest issue this household has not been given" is needed in two places,
-// so the condition is written once. :householdId must be supplied wherever it
+// so the condition is written once. @householdId must be supplied wherever it
 // is used.
 const NOT_YET_GIVEN = `
   NOT EXISTS (
@@ -31,7 +31,7 @@ const NOT_YET_GIVEN = `
     FROM package_items pi
     JOIN packages pk ON pk.id = pi.package_id
     WHERE pi.issue_id = i.id
-      AND pk.household_id = :householdId
+      AND pk.household_id = @householdId
       AND pk.status <> 'cancelled'
   )`;
 
@@ -53,9 +53,8 @@ async function forHousehold(householdId) {
        IFNULL(nx.stock, 0) AS stock
      FROM standing_orders so
      JOIN publications p ON p.id = so.publication_id
-     -- The subquery picks the next issue for THIS standing order's publication,
-     -- and the join then fetches that row's details. LEFT, so a standing order
-     -- with nothing due still appears, with empty issue columns.
+     -- The inner query runs once per standing order, which is how each one gets
+     -- its own answer rather than a single shared one.
      LEFT JOIN publication_issues nx ON nx.id = (
        SELECT i.id
        FROM publication_issues i
@@ -63,7 +62,7 @@ async function forHousehold(householdId) {
        ORDER BY i.sort_order
        LIMIT 1
      )
-     WHERE so.household_id = :householdId AND so.is_active = 1
+     WHERE so.household_id = @householdId AND so.is_active = 1
      ORDER BY p.name`,
     { householdId }
   );
@@ -81,8 +80,7 @@ async function householdsNeedingPackages() {
     `SELECT h.id, h.name, COUNT(*) AS dueCount
      FROM households h
      JOIN standing_orders so ON so.household_id = h.id AND so.is_active = 1
-     -- An inner join, so a standing order with nothing due drops out entirely
-     -- and only genuine work is counted.
+     -- An inner join, so a standing order with nothing due drops out entirely.
      JOIN publication_issues nx ON nx.id = (
        SELECT i.id
        FROM publication_issues i

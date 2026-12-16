@@ -10,7 +10,7 @@ const session = require('express-session');
 const helmet = require('helmet');
 
 const config = require('./config');
-const { SqlServerStore, removeExpired } = require('./sessionStore');
+const { SqliteStore, removeExpired } = require('./sessionStore');
 const { csrf, missing, onError } = require('./middleware');
 
 const app = express();
@@ -72,7 +72,7 @@ app.use(
   session({
     name: 'silverliterature',
     secret: config.sessionSecret,
-    store: new SqlServerStore(),
+    store: new SqliteStore(),
     resave: false,
     saveUninitialized: false,
     rolling: true, // each request pushes the timeout back
