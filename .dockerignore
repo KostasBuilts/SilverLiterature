@@ -26,3 +26,8 @@ docs
 .idea
 .DS_Store
 coverage
+
+# The local database and tool settings.
+data
+*.db
+.claude

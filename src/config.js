@@ -1,5 +1,6 @@
 // Settings, read once from the .env file at startup.
 
+const path = require('node:path');
 require('dotenv').config();
 
 function required(name) {
@@ -27,15 +28,8 @@ module.exports = {
 
   ssl: { keyFile: sslKeyFile, certFile: sslCertFile },
 
-  db: {
-    // In a container this is host.docker.internal, which resolves to the
-    // machine running Docker — see docker-compose.yml.
-    host: required('DB_HOST'),
-    port: Number(process.env.DB_PORT) || 3306,
-    database: required('DB_NAME'),
-    user: required('DB_USER'),
-    password: required('DB_PASSWORD'),
-  },
+  // The SQLite database file. A relative path is taken from the project folder.
+  dbFile: path.resolve(__dirname, '..', process.env.DB_PATH || 'data/silverliterature.db'),
 
   sessionSecret: required('SESSION_SECRET'),
   sessionIdleMinutes: Number(process.env.SESSION_IDLE_MINUTES) || 30,

@@ -25,7 +25,7 @@ async function log(req, action, summary, run) {
 
   await runner.query(
     `INSERT INTO activity_log (user_id, user_name, action, summary)
-     VALUES (:userId, :userName, :action, :summary)`,
+     VALUES (@userId, @userName, @action, @summary)`,
     {
       userId: user?.id ?? null,
       userName: user?.fullName ?? 'Unknown',

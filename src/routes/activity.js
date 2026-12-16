@@ -17,7 +17,7 @@ router.get('/activity', async (req, res, next) => {
     // Named parameters cannot stand in for a table or column, so anything that
     // shapes the query itself has to be a fixed string chosen here — never text
     // from the address bar pasted into the SQL.
-    const filter = who ? 'WHERE a.user_name = :who' : '';
+    const filter = who ? 'WHERE a.user_name = @who' : '';
 
     const [rows, [{ total }], people] = await Promise.all([
       db.query(
@@ -25,7 +25,7 @@ router.get('/activity', async (req, res, next) => {
          FROM activity_log a
          ${filter}
          ORDER BY a.at DESC, a.id DESC
-         LIMIT :take OFFSET :skip`,
+         LIMIT @take OFFSET @skip`,
         { skip: (page - 1) * PER_PAGE, take: PER_PAGE, who }
       ),
       db.query(`SELECT COUNT(*) AS total FROM activity_log a ${filter}`, { who }),
