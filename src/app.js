@@ -101,6 +101,7 @@ app.use(require('./routes/packages'));
 app.use(require('./routes/stock'));
 app.use(require('./routes/users'));
 app.use(require('./routes/activity'));
+app.use(require('./routes/backup'));
 
 app.use(missing);
 app.use(onError);
