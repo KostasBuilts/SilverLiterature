@@ -306,8 +306,10 @@ npm start
 The database is the file `data/silverliterature.db`, created on first start. It
 is separate from the one a container uses.
 
-To bring data over from SQL Server without a container, run
-`node scripts/import-from-sqlserver.js` on the Windows machine that can reach it.
+Administrators can download a backup, and load one, on the **Backup** page. To
+bring data over from SQL Server, run `npm run export:sqlserver` on the Windows
+machine that can reach it, then load the file it writes there. See
+[README-DOCKER.md](README-DOCKER.md).
 
 ---
 

@@ -1,0 +1,64 @@
+<%- include('../partials/header') %>
+
+<h1 class="title">Backup</h1>
+
+<p class="muted">
+  A backup holds everything except sign-ins: households, publishers,
+  publications, stock, standing orders, packages and the activity log. User
+  accounts and passwords are never in it, so loading a backup cannot change who
+  can sign in.
+</p>
+
+<div class="card narrow">
+  <h2 class="subtitle">Take a backup</h2>
+  <p>Downloads the current data as one file.</p>
+  <p class="alert alert--info">
+    ⓘ The file contains names, addresses and phone numbers. Keep it somewhere
+    private.
+  </p>
+
+  <form method="POST" action="/backup/download">
+    <input type="hidden" name="_token" value="<%= token %>" />
+    <button type="submit" class="button button--main">Download backup</button>
+  </form>
+</div>
+
+<div class="card narrow">
+  <h2 class="subtitle">Load a backup</h2>
+  <p>
+    <strong>This replaces all the data here</strong> with the contents of the
+    file. Users are not touched. A copy of the data as it is now is kept on the
+    server first.
+  </p>
+
+  <noscript>
+    <p class="alert alert--bad" role="alert">⚠ Loading a backup needs JavaScript. Turn it on for this page.</p>
+  </noscript>
+
+  <form id="restore-form">
+    <input type="hidden" name="_token" value="<%= token %>" />
+
+    <label class="label" for="backup-file">Backup file</label>
+    <input class="input" id="backup-file" type="file" accept=".json,application/json" />
+
+    <div id="backup-preview" hidden>
+      <p id="backup-when" class="muted"></p>
+      <p>The file holds:</p>
+      <ul id="backup-counts"></ul>
+
+      <label class="check">
+        <input type="checkbox" id="backup-agree" />
+        I understand this replaces all the households, publications, stock,
+        packages and activity recorded here.
+      </label>
+    </div>
+
+    <button type="submit" id="backup-go" class="button button--main" disabled>Replace the data</button>
+
+    <div id="backup-result" role="status" hidden></div>
+  </form>
+</div>
+
+<script src="/js/backup.js"></script>
+
+<%- include('../partials/footer') %>

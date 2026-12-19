@@ -17,9 +17,6 @@ Set `SESSION_SECRET`. Generate one with:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-If you are bringing data over from SQL Server, do that next (see below) before
-starting the app.
-
 ## 2. Start it
 
 ```bash
@@ -57,8 +54,10 @@ In the volume `silverliterature_data`. Stopping, restarting, rebuilding and
 
 ## Backing up
 
-A volume is not a backup. This writes a consistent copy while the app is
-running and brings it out of the container:
+A volume is not a backup. The **Backup** page (below) is the easy way. This is
+the other way: a copy of the whole database file, user accounts and password
+hashes included, written while the app is running and brought out of the
+container:
 
 ```bash
 docker compose exec app node -e "new (require('node:sqlite').DatabaseSync)('data/silverliterature.db').exec(\"VACUUM INTO 'data/backup.db'\")"
@@ -66,23 +65,38 @@ docker compose cp app:/app/data/backup.db ./backup.db
 docker compose exec app rm data/backup.db
 ```
 
+## Backup and restore in the app
+
+Administrators have a **Backup** page. It downloads all the data as one file,
+and loads such a file back, replacing the data. User accounts and passwords are
+never in a backup, so loading one cannot change who can sign in.
+
+Before a restore, the app saves a copy of the whole database in the `backups`
+folder of the data volume (`/app/data/backups`), and keeps the newest five. To
+undo a restore, stop the app and copy one of them over `silverliterature.db`.
+
+A backup file holds names, addresses and phone numbers. Keep it private.
+
 ## Moving data from SQL Server
 
-On the Windows machine that can reach SQL Server, do this **before the
-container is first started**. The import signs in as your Windows account and
-only reads from SQL Server.
+On the Windows machine that can reach SQL Server:
 
 ```powershell
 npm install
-$env:DB_PATH = 'data/import.db'
-node scripts/import-from-sqlserver.js
-Remove-Item Env:DB_PATH
-docker compose build
-docker compose run --rm -v "./data/import.db:/import.db:ro" app sh -c "test ! -e data/silverliterature.db && cp /import.db data/silverliterature.db && echo Imported || echo 'A database is already there. Nothing was changed.'"
-docker compose up -d
+npm run export:sqlserver
 ```
 
-There is no importer for MySQL. If a MySQL database holds data you need, keep it
+It signs in as your Windows account, only reads from SQL Server, and writes
+`data/backups/sqlserver-<date>.json`. That folder is ignored by git. Options:
+`--server host,port`, `--database name`, `--out file`.
+
+Then sign in to the app as an administrator, open **Backup**, and load the file.
+Everything is loaded except user accounts, so add the people who need to sign in
+on the **Users** page. Use the same usernames they had in SQL Server and the
+packages they prepared are linked to them. Any package whose preparer has no
+account here is shown as prepared by the administrator who loaded the file.
+
+There is no export for MySQL. If a MySQL database holds data you need, keep it
 until that has been copied.
 
 ## Everyday commands
