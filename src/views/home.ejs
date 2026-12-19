@@ -39,6 +39,7 @@
         <tr>
           <td>
             <a href="/packages/<%= p.id %>"><%= p.name %></a>
+            <% if (p.status === 'failed') { %><%- include('partials/status', { status: 'failed' }) %><% } %>
             <div class="muted"><%= p.preparedAt.toISOString().slice(0, 10) %></div>
           </td>
           <td class="right nowrap">

@@ -135,7 +135,8 @@ router.get('/packages/:id', async (req, res, next) => {
 });
 
 // Closing a package off. Only one of these applies, and only while it is still
-// waiting to be delivered.
+// waiting, or after a failed attempt: a bag nobody took can still be delivered
+// later, or brought back and cancelled.
 router.post('/packages/:id/delivered', (req, res, next) => close(req, res, next, 'delivered'));
 router.post('/packages/:id/failed', (req, res, next) => close(req, res, next, 'failed'));
 router.post('/packages/:id/cancelled', (req, res, next) => close(req, res, next, 'cancelled'));
@@ -149,7 +150,7 @@ async function close(req, res, next, status) {
     await db.transaction(async (run) => {
       const changed = await run(
         `UPDATE packages SET status = @status, closed_at = @now, failure_reason = @reason
-         WHERE id = @id AND status = 'prepared'
+         WHERE id = @id AND status IN ('prepared', 'failed') AND status <> @status
          RETURNING id`,
         { id, status, reason, now: new Date() }
       );

@@ -13,10 +13,12 @@ router.get('/', requireLogin, async (req, res, next) => {
       due.householdsNeedingPackages(),
 
       db.query(
-        `SELECT p.id, h.name, p.prepared_at AS preparedAt
+        // A failed delivery stays here: the bag is still out, and listing it is
+        // the only reminder to try again or bring it back.
+        `SELECT p.id, p.status, h.name, p.prepared_at AS preparedAt
          FROM packages p
          JOIN households h ON h.id = p.household_id
-         WHERE p.status = 'prepared'
+         WHERE p.status IN ('prepared', 'failed')
          ORDER BY p.prepared_at`
       ),
 

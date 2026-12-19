@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
+    "test": "node --test \"tests/*.test.js\"",
     "test:connection": "node scripts/test-connection.js",
     "create-admin": "node scripts/create-admin.js",
     "export:sqlserver": "node scripts/export-from-sqlserver.js"

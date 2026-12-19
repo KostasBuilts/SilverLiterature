@@ -4,7 +4,7 @@ const express = require('express');
 const db = require('./../db');
 const { requireLogin } = require('./../auth');
 const activity = require('./../activity');
-const { badRequest } = require('./../errors');
+const { badRequest, conflict } = require('./../errors');
 
 const router = express.Router();
 router.use(requireLogin);
@@ -62,10 +62,13 @@ router.post('/stock', async (req, res, next) => {
       if (!field.startsWith('stock-')) continue;
 
       const issueId = Number(field.slice('stock-'.length));
-      const stock = Number(value);
+      // Number('') is 0, so an emptied box would quietly become a count of zero.
+      const stock = String(value).trim() === '' ? NaN : Number(value);
       if (!Number.isInteger(stock) || stock < 0) throw badRequest('Every count must be zero or more.');
 
-      if (stock !== Number(req.body[`was-${issueId}`])) changes.push({ issueId, stock });
+      const was = Number(req.body[`was-${issueId}`]);
+      if (!Number.isInteger(was)) throw badRequest('This page has expired. Reload it and try again.');
+      if (stock !== was) changes.push({ issueId, stock, was });
     }
 
     if (changes.length > 0) {
@@ -79,11 +82,19 @@ router.post('/stock', async (req, res, next) => {
 
       await db.transaction(async (run) => {
         for (const change of changes) {
-          await run('UPDATE publication_issues SET stock = @stock WHERE id = @issueId', change);
+          // Only if the count is still what the page showed. Otherwise someone,
+          // perhaps a package being made up, changed it since, and writing ours
+          // would silently undo that.
+          const saved = await run(
+            'UPDATE publication_issues SET stock = @stock WHERE id = @issueId AND stock = @was RETURNING id',
+            change
+          );
+          if (saved.length === 0) {
+            throw conflict('A count was changed by someone else while you were editing. Reload the page and try again. Nothing was saved.');
+          }
           await activity.log(
             req, 'stock.changed',
-            `${nameOf.get(change.issueId) ?? 'Issue ' + change.issueId}: ` +
-              `${req.body[`was-${change.issueId}`]} → ${change.stock}`,
+            `${nameOf.get(change.issueId) ?? 'Issue ' + change.issueId}: ${change.was} → ${change.stock}`,
             run
           );
         }
