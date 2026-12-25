@@ -14,15 +14,15 @@
       <a class="header__brand" href="/">SilverLiterature</a>
 
       <nav class="header__nav">
-        <a href="/">Home</a>
-        <a href="/households">Households</a>
-        <a href="/publications">Publications</a>
-        <a href="/stock">Stock</a>
-        <% if (locals.user.role === 'admin') { %>
-        <a href="/users">Users</a>
-        <a href="/activity">Activity</a>
-        <a href="/backup">Backup</a>
-        <% } %>
+        <%
+          var links = [['/', 'Pack'], ['/deliver', 'Deliver'], ['/stock', 'Stock'],
+                       ['/households', 'Households'], ['/publications', 'Publications']];
+          if (locals.user.role === 'admin') links.push(['/users', 'Users'], ['/activity', 'Activity'], ['/backup', 'Backup']);
+          links.forEach(function (l) {
+            var here = l[0] === '/' ? locals.path === '/' : String(locals.path).startsWith(l[0]);
+        %>
+        <a href="<%= l[0] %>" <% if (here) { %>aria-current="page"<% } %>><%= l[1] %></a>
+        <% }) %>
       </nav>
 
       <form method="POST" action="/logout" class="header__out">

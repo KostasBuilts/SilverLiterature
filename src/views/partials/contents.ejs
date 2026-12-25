@@ -1,0 +1,11 @@
+<%# What goes in a bag, one line per item. %>
+<ul class="contents">
+  <% items.forEach(function (i) { %>
+  <li>
+    <strong><%= i.quantity %> ×</strong> <%= i.publication %>
+    <span class="muted"><%= i.language %></span>
+    <% if (i.font === 'large') { %><span class="tag">Large print</span><% } %>
+    <span class="contents__issue"><%= i.issueLabel %></span>
+  </li>
+  <% }) %>
+</ul>

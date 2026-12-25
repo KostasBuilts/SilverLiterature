@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+
+<h1 class="title">Remove <%= issue.isPeriodical ? issue.label : issue.publication %>?</h1>
+
+<div class="card">
+  <p>
+    <strong><%= issue.publication %></strong>
+    <% if (issue.font === 'large') { %><span class="tag">Large print</span><% } %>
+    <span class="muted"><%= issue.language %></span>
+  </p>
+  <ul>
+    <li><%= issue.stock %> cop<%= issue.stock === 1 ? 'y' : 'ies' %> left will no longer be counted.</li>
+    <% if (expecting > 0) { %>
+    <li>
+      <strong><%= expecting %> household<%= expecting === 1 ? ' has' : 's have' %> not had it.</strong>
+      <%= issue.isPeriodical ? 'They will skip it and get the next month instead.' : 'Their standing orders for it will end.' %>
+    </li>
+    <% } %>
+    <li>Past packages still show it.</li>
+    <% if (issue.isPeriodical) { %><li>To bring it back, add the same month again.</li><% } %>
+  </ul>
+
+  <form method="POST" class="actions"
+        action="<%= issue.isPeriodical ? '/issues/' + issue.id : '/publications/' + issue.publicationId %>/remove">
+    <input type="hidden" name="_token" value="<%= token %>" />
+    <button class="button button--main" type="submit">Remove</button>
+    <a class="button button--plain" href="/stock">Keep it</a>
+  </form>
+</div>
+
+<%- include('../partials/footer') %>

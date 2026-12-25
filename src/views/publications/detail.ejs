@@ -26,38 +26,9 @@
       <% }) %>
     </tbody>
   </table>
-  <p class="muted">Counts are changed on the <a href="/stock">stock page</a>.</p>
   <% } %>
+  <p class="muted">Months are added, counted and removed on the <a href="/stock#p<%= publication.id %>">stock page</a>.</p>
 
-  <% if (publication.is_periodical) { %>
-  <hr class="rule" />
-  <h3 class="subtitle">Add a month</h3>
-  <p class="muted">Add the month when it arrives, along with how many copies came.</p>
-
-  <form method="POST" action="/publications/<%= publication.id %>/issues" class="inline-form">
-    <input type="hidden" name="_token" value="<%= token %>" />
-
-    <label class="sr-only" for="month">Month</label>
-    <select class="input" id="month" name="month">
-      <% months.forEach(function (name, index) { %>
-      <option value="<%= index + 1 %>" <%= index + 1 === thisMonth ? 'selected' : '' %>><%= name %></option>
-      <% }) %>
-    </select>
-
-    <label class="sr-only" for="year">Year</label>
-    <select class="input" id="year" name="year">
-      <% years.forEach(function (y) { %>
-      <option value="<%= y %>" <%= y === thisYear ? 'selected' : '' %>><%= y %></option>
-      <% }) %>
-    </select>
-
-    <label class="sr-only" for="stock">Copies received</label>
-    <input class="input input--tiny" id="stock" name="stock" type="number" min="0"
-           placeholder="Copies" />
-
-    <button class="button button--plain" type="submit">Add</button>
-  </form>
-  <% } %>
 </div>
 
 <form method="POST" action="/publications/<%= publication.id %>/remove" class="danger-zone">

@@ -90,6 +90,7 @@ app.use(csrf);
 // Make the signed-in user available to every page.
 app.use((req, res, next) => {
   res.locals.user = req.session.user ?? null;
+  res.locals.path = req.path; // marks the current page in the menu
   next();
 });
 

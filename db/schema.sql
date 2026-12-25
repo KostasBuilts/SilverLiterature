@@ -130,6 +130,7 @@ CREATE TABLE publication_issues (
     label          TEXT    NOT NULL COLLATE NOCASE,   -- 'August 2026', or 'Standard'
     sort_order     INTEGER NOT NULL,                  -- 202608, or 0
     stock          INTEGER NOT NULL DEFAULT 0,
+    is_active      INTEGER NOT NULL DEFAULT 1,        -- 0 once removed as past
     created_at     TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     CONSTRAINT FK_issues_publication FOREIGN KEY (publication_id) REFERENCES publications(id) ON DELETE CASCADE,
     CONSTRAINT UQ_issues UNIQUE (publication_id, label),

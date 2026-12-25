@@ -26,7 +26,12 @@ const FONTS = [
   { value: 'large', label: 'Large print' },
 ];
 
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 const hasFont = (kind) => KINDS_WITH_FONT.includes(kind);
 const isMonthly = (kind) => MONTHLY_KINDS.includes(kind);
 
-module.exports = { KINDS, KINDS_WITH_FONT, FONTS, hasFont, isMonthly };
+module.exports = { KINDS, KINDS_WITH_FONT, FONTS, MONTHS, hasFont, isMonthly };
