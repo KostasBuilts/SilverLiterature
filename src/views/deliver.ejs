@@ -1,0 +1,43 @@
+<%- include('partials/header') %>
+
+<h1 class="title">Deliver</h1>
+
+<%- include('partials/done') %>
+
+<% if (bags.length === 0) { %>
+<p class="empty">No bags waiting. <a href="/">Pack some.</a></p>
+<% } %>
+
+<% bags.forEach(function (b) { %>
+<section class="card job">
+  <div>
+    <h2 class="job__name">
+      <a href="/packages/<%= b.id %>"><%= b.household %></a>
+      <% if (b.status === 'failed') { %><%- include('partials/status', { status: 'failed' }) %><% } %>
+    </h2>
+    <% if (b.address || b.phone) { %>
+    <p class="job__note muted">
+      <%= b.address %><%= b.address && b.phone ? ' · ' : '' %><% if (b.phone) { %><a href="tel:<%= b.phone %>"><%= b.phone %></a><% } %>
+    </p>
+    <% } %>
+    <% if (b.reason) { %><p class="job__note"><%= b.reason %></p><% } %>
+    <%- include('partials/contents', { items: b.items }) %>
+  </div>
+
+  <div class="job__go">
+    <form method="POST" action="/packages/<%= b.id %>/delivered">
+      <input type="hidden" name="_token" value="<%= token %>" />
+      <button class="button button--main button--big" type="submit" aria-label="Delivered: <%= b.household %>">✓ Delivered</button>
+    </form>
+    <% if (b.status === 'prepared') { %>
+    <form method="POST" action="/packages/<%= b.id %>/failed">
+      <input type="hidden" name="_token" value="<%= token %>" />
+      <input type="hidden" name="reason" value="Nobody home" />
+      <button class="link-button" type="submit" aria-label="Nobody home: <%= b.household %>">Nobody home</button>
+    </form>
+    <% } %>
+  </div>
+</section>
+<% }) %>
+
+<%- include('partials/footer') %>

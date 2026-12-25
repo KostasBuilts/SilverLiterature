@@ -10,17 +10,12 @@ const { badRequest, notFound } = require('./../errors');
 const router = express.Router();
 router.use(requireLogin);
 
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
 router.get('/publications', async (req, res, next) => {
   try {
     const publications = await db.query(
       `SELECT p.id, p.name, p.language, p.kind, p.font, p.is_periodical AS isPeriodical,
-              (SELECT COUNT(*) FROM publication_issues i WHERE i.publication_id = p.id) AS issues,
-              (SELECT IFNULL(SUM(i.stock), 0) FROM publication_issues i WHERE i.publication_id = p.id) AS stock
+              (SELECT COUNT(*) FROM publication_issues i WHERE i.publication_id = p.id AND i.is_active = 1) AS issues,
+              (SELECT IFNULL(SUM(i.stock), 0) FROM publication_issues i WHERE i.publication_id = p.id AND i.is_active = 1) AS stock
        FROM publications p
        WHERE p.is_active = 1
        ORDER BY p.kind, p.name, p.language, p.font`
@@ -95,20 +90,11 @@ router.get('/publications/:id', async (req, res, next) => {
 
     const issues = await db.query(
       `SELECT id, label, stock FROM publication_issues
-       WHERE publication_id = @id ORDER BY sort_order DESC`,
+       WHERE publication_id = @id AND is_active = 1 ORDER BY sort_order DESC`,
       { id }
     );
 
-    const year = new Date().getUTCFullYear();
-    res.render('publications/detail', {
-      title: publication.name,
-      publication,
-      issues,
-      months: MONTHS,
-      years: [year - 1, year, year + 1],
-      thisMonth: new Date().getUTCMonth() + 1,
-      thisYear: year,
-    });
+    res.render('publications/detail', { title: publication.name, publication, issues });
   } catch (err) {
     next(err);
   }
@@ -126,29 +112,34 @@ router.post('/publications/:id/issues', async (req, res, next) => {
     const year = Number(req.body.year);
     const stock = req.body.stock === '' ? 0 : Number(req.body.stock);
 
-    if (!(month >= 1 && month <= 12)) throw badRequest('Choose a month.');
-    if (!(year >= 2000 && year <= 2100)) throw badRequest('Choose a year.');
+    if (!Number.isInteger(month) || month < 1 || month > 12) throw badRequest('Choose a month.');
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) throw badRequest('Choose a year.');
     if (!Number.isInteger(stock) || stock < 0) throw badRequest('Copies must be zero or more.');
 
-    await db.query(
+    // A month removed earlier is brought back rather than refused as a duplicate.
+    const added = await db.query(
       `INSERT INTO publication_issues (publication_id, label, sort_order, stock)
-       VALUES (@id, @label, @sortOrder, @stock)`,
+       VALUES (@id, @label, @sortOrder, @stock)
+       ON CONFLICT (publication_id, label) DO UPDATE SET is_active = 1, stock = excluded.stock
+       WHERE is_active = 0
+       RETURNING id`,
       {
         id,
-        label: `${MONTHS[month - 1]} ${year}`,
+        label: `${catalog.MONTHS[month - 1]} ${year}`,
         // 202608 for August 2026, so ordering by this number is chronological.
         sortOrder: year * 100 + month,
         stock,
       }
     );
+    if (added.length === 0) throw badRequest('That month has already been added.');
+
     const [pub] = await db.query('SELECT name, language FROM publications WHERE id = @id', { id });
     await activity.log(
       req, 'issue.added',
-      `Added ${MONTHS[month - 1]} ${year} of ${pub?.name ?? ''} (${pub?.language ?? ''}) with ${stock} copies`
+      `Added ${catalog.MONTHS[month - 1]} ${year} of ${pub?.name ?? ''} (${pub?.language ?? ''}) with ${stock} copies`
     );
-    res.redirect(`/publications/${id}`);
+    res.redirect(`/stock#p${id}`);
   } catch (err) {
-    if (db.isDuplicate(err)) return next(badRequest('That month has already been added.'));
     next(err);
   }
 });

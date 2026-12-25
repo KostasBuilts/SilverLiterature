@@ -103,7 +103,9 @@ function requireLogin(req, res, next) {
   if (req.session.user) return next();
 
   if (req.method === 'GET') {
-    req.session.returnTo = req.originalUrl; // come back here after signing in
+    // Come back here after signing in. Pages only: a browser also asks for
+    // /favicon.ico by itself, and that would be a dead end to return to.
+    if (req.get('accept')?.includes('text/html')) req.session.returnTo = req.originalUrl;
     return res.redirect('/login');
   }
   next(forbidden('Please sign in again.'));

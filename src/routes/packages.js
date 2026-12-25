@@ -59,12 +59,13 @@ router.post('/households/:id/prepare', async (req, res, next) => {
         { householdId, userId: req.session.user.id }
       );
 
+      // Worked out again here rather than trusted from the form. The screen may
+      // have been open a while, and what is due may have changed since.
+      const dueNow = new Set((await due.forHousehold(householdId, run)).map((d) => d.issueId));
+
       for (const item of chosen) {
-        // Checked again here rather than trusted from the form. The screen may
-        // have been open a while, and someone else may have given this issue out
-        // in the meantime.
-        if (!(await stillDue(run, householdId, item.issueId))) {
-          throw conflict('Someone has already given out one of these issues. Reload and try again.');
+        if (!dueNow.has(item.issueId)) {
+          throw conflict('One of these issues is no longer what this household gets next. Reload and try again.');
         }
 
         // Taking the copies off the shelf and confirming there were enough
@@ -98,7 +99,7 @@ router.post('/households/:id/prepare', async (req, res, next) => {
       return pkg.id;
     });
 
-    res.redirect(`/packages/${packageId}`);
+    res.redirect(`/?done=${packageId}`); // straight on to the next household
   } catch (err) {
     next(err);
   }
@@ -140,6 +141,28 @@ router.get('/packages/:id', async (req, res, next) => {
 router.post('/packages/:id/delivered', (req, res, next) => close(req, res, next, 'delivered'));
 router.post('/packages/:id/failed', (req, res, next) => close(req, res, next, 'failed'));
 router.post('/packages/:id/cancelled', (req, res, next) => close(req, res, next, 'cancelled'));
+
+// Undoes a mistaken tap on Delivered.
+router.post('/packages/:id/reopen', async (req, res, next) => {
+  const id = Number(req.params.id);
+  try {
+    await db.transaction(async (run) => {
+      const [pkg] = await run(
+        `UPDATE packages SET status = 'prepared', closed_at = NULL
+         WHERE id = @id AND status = 'delivered'
+         RETURNING household_id AS householdId`,
+        { id }
+      );
+      if (!pkg) throw conflict('This package is not marked as delivered.');
+
+      const [h] = await run('SELECT name FROM households WHERE id = @householdId', pkg);
+      await activity.log(req, 'package.reopened', `Not delivered after all: "${h.name}"`, run);
+    });
+    res.redirect(`/deliver?done=${id}`);
+  } catch (err) {
+    next(err);
+  }
+});
 
 async function close(req, res, next, status) {
   const id = Number(req.params.id);
@@ -184,25 +207,10 @@ async function close(req, res, next, status) {
       );
     });
 
-    res.redirect(`/packages/${id}`);
+    res.redirect(`${status === 'cancelled' ? '/' : '/deliver'}?done=${id}`);
   } catch (err) {
     next(err);
   }
-}
-
-/** Has this household still not been given this issue? */
-async function stillDue(run, householdId, issueId) {
-  const rows = await run(
-    `SELECT 1 AS ok FROM publication_issues i
-     WHERE i.id = @issueId
-       AND NOT EXISTS (
-         SELECT 1 FROM package_items pi
-         JOIN packages pk ON pk.id = pi.package_id
-         WHERE pi.issue_id = i.id AND pk.household_id = @householdId AND pk.status <> 'cancelled'
-       )`,
-    { householdId, issueId }
-  );
-  return rows.length > 0;
 }
 
 /**

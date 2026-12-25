@@ -1,0 +1,16 @@
+<%# Says what the last tap did, and undoes it if it was the wrong one. %>
+<% if (done) {
+  var said = { prepared: 'Packed, waiting to be delivered:', delivered: 'Delivered to', failed: 'Not delivered, still to do:',
+               cancelled: 'Back on the shelf:' }[done.status];
+  var undo = { prepared: 'cancelled', delivered: 'reopen' }[done.status];
+%>
+<div class="alert alert--good done" role="status">
+  <span>✓ <%= said %> <a href="/packages/<%= done.id %>"><%= done.household %></a></span>
+  <% if (undo) { %>
+  <form method="POST" action="/packages/<%= done.id %>/<%= undo %>">
+    <input type="hidden" name="_token" value="<%= token %>" />
+    <button class="link-button" type="submit"><%= undo === 'cancelled' ? 'Undo packing' : 'Undo' %></button>
+  </form>
+  <% } %>
+</div>
+<% } %>

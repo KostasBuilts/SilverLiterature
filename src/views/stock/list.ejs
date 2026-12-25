@@ -2,8 +2,8 @@
 
 <h1 class="title">Stock</h1>
 <p class="muted">
-  Type over any count and press Save. Making up a package takes copies off
-  automatically, so this is only for arrivals, damage and recounts.
+  Packing a bag takes copies off by itself. Use this page for arrivals, damage
+  and recounts, and to remove months that are past.
 </p>
 
 <% if (saved) { %>
@@ -16,41 +16,55 @@
 </p>
 <% } else { %>
 
-<form method="POST" action="/stock">
+<%# The counts below belong to this form through their form="counts" attribute.
+    Forms cannot be nested, and each publication has its own "Add" form. %>
+<form method="POST" action="/stock" id="counts" class="stock-save">
   <input type="hidden" name="_token" value="<%= token %>" />
-
-  <div class="stock-save">
-    <button type="submit" class="button button--main">Save changes</button>
-  </div>
-
-  <% groups.forEach(function (g) { %>
-  <section class="card stock-group">
-    <h2 class="subtitle">
-      <a href="/publications/<%= g.publicationId %>"><%= g.name %></a>
-      <% if (g.font === 'large') { %><span class="tag">Large print</span><% } %>
-      <span class="muted"><%= g.language %></span>
-    </h2>
-
-    <div class="stock-rows">
-      <% g.issues.forEach(function (i) { %>
-      <div class="stock-row">
-        <label class="stock-row__label" for="s<%= i.id %>"><%= i.issue %></label>
-        <%# The count as it was when the page loaded. The server saves only rows
-            that changed, and only if the count is still this, so saving does
-            not undo someone else's work in the meantime. %>
-        <input type="hidden" name="was-<%= i.id %>" value="<%= i.stock %>" />
-        <input class="input input--tiny" id="s<%= i.id %>" type="number" min="0"
-               name="stock-<%= i.id %>" value="<%= i.stock %>" required />
-      </div>
-      <% }) %>
-    </div>
-  </section>
-  <% }) %>
-
-  <div class="stock-save">
-    <button type="submit" class="button button--main button--big">Save changes</button>
-  </div>
+  <button type="submit" class="button button--main">Save counts</button>
 </form>
+
+<% groups.forEach(function (g) { %>
+<section class="card stock-group" id="p<%= g.publicationId %>">
+  <h2 class="subtitle">
+    <a href="/publications/<%= g.publicationId %>"><%= g.publication %></a>
+    <% if (g.font === 'large') { %><span class="tag">Large print</span><% } %>
+    <span class="muted"><%= g.language %></span>
+  </h2>
+
+  <div class="stock-rows">
+    <% g.issues.forEach(function (i) { %>
+    <div class="stock-row">
+      <label class="stock-row__label" for="s<%= i.id %>"><%= i.issue %></label>
+      <%# The count as it was when the page loaded. The server saves only rows
+          that changed, and only if the count is still this, so saving does
+          not undo someone else's work in the meantime. %>
+      <input type="hidden" form="counts" name="was-<%= i.id %>" value="<%= i.stock %>" />
+      <input class="input input--tiny" form="counts" id="s<%= i.id %>" type="number" min="0"
+             name="stock-<%= i.id %>" value="<%= i.stock %>" required />
+      <a class="button button--plain" href="/issues/<%= i.id %>/remove"
+         aria-label="Remove <%= g.publication %>, <%= i.issue %>">Remove</a>
+    </div>
+    <% }) %>
+  </div>
+
+  <% if (g.isPeriodical) { %>
+  <form method="POST" action="/publications/<%= g.publicationId %>/issues" class="stock-add">
+    <input type="hidden" name="_token" value="<%= token %>" />
+    <span>Arrived:</span>
+    <select class="input" name="month" aria-label="Month">
+      <% months.forEach(function (name, index) { %>
+      <option value="<%= index + 1 %>" <%= index + 1 === g.next.month ? 'selected' : '' %>><%= name %></option>
+      <% }) %>
+    </select>
+    <input class="input input--tiny" name="year" type="number" min="2000" max="2100"
+           value="<%= g.next.year %>" aria-label="Year" required />
+    <input class="input input--tiny" name="stock" type="number" min="0"
+           placeholder="Copies" aria-label="Copies" required />
+    <button class="button button--plain" type="submit">Add</button>
+  </form>
+  <% } %>
+</section>
+<% }) %>
 <% } %>
 
 <%- include('../partials/footer') %>

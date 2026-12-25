@@ -1,83 +1,72 @@
 <%- include('partials/header') %>
 
-<h1 class="title">Today</h1>
-
-<div class="columns">
-  <section class="card">
-    <h2 class="subtitle">Needs a package</h2>
-
-    <% if (needing.length === 0) { %>
-    <p class="muted">Nobody is waiting. Everyone is up to date with what has arrived.</p>
-    <% } else { %>
-    <table class="table">
-      <tbody>
-        <% needing.forEach(function (h) { %>
-        <tr>
-          <td><a href="/households/<%= h.id %>"><%= h.name %></a></td>
-          <td class="muted"><%= h.dueCount %> item<%= h.dueCount === 1 ? '' : 's' %></td>
-          <td class="right"><a href="/households/<%= h.id %>/prepare">Prepare</a></td>
-        </tr>
-        <% }) %>
-      </tbody>
-    </table>
-    <% } %>
-  </section>
-
-  <section class="card">
-    <h2 class="subtitle">Made up, not yet delivered</h2>
-
-    <% if (waiting.length === 0) { %>
-    <p class="muted">Nothing waiting.</p>
-    <% } else { %>
-    <p class="muted">
-      These are picked and bagged. Mark each one once it has actually reached
-      the household.
-    </p>
-    <table class="table">
-      <tbody>
-        <% waiting.forEach(function (p) { %>
-        <tr>
-          <td>
-            <a href="/packages/<%= p.id %>"><%= p.name %></a>
-            <% if (p.status === 'failed') { %><%- include('partials/status', { status: 'failed' }) %><% } %>
-            <div class="muted"><%= p.preparedAt.toISOString().slice(0, 10) %></div>
-          </td>
-          <td class="right nowrap">
-            <form method="POST" action="/packages/<%= p.id %>/delivered" class="inline-block">
-              <input type="hidden" name="_token" value="<%= token %>" />
-              <button class="button button--plain" type="submit">✓ Delivered</button>
-            </form>
-            <a href="/packages/<%= p.id %>">More…</a>
-          </td>
-        </tr>
-        <% }) %>
-      </tbody>
-    </table>
-    <% } %>
-  </section>
-
-  <section class="card">
-    <h2 class="subtitle">Running low</h2>
-
-    <% if (low.length === 0) { %>
-    <p class="muted">Nothing is running short.</p>
-    <% } else { %>
-    <table class="table">
-      <tbody>
-        <% low.forEach(function (r) { %>
-        <tr>
-          <td>
-            <%= r.publication %>
-            <span class="muted">(<%= r.language %><% if (r.font === 'large') { %>, large print<% } %>)</span>
-          </td>
-          <td><%= r.issue %></td>
-          <td class="right"><%= r.stock %> left</td>
-        </tr>
-        <% }) %>
-      </tbody>
-    </table>
-    <% } %>
-  </section>
+<div class="bar">
+  <h1 class="title">Pack</h1>
+  <% if (bags > 0) { %>
+  <a class="button button--plain" href="/deliver"><%= bags %> to deliver →</a>
+  <% } %>
 </div>
+
+<%- include('partials/done') %>
+
+<% if (shelf.length === 0) { %>
+<p class="empty">Nothing to pack. Everyone is up to date with what has arrived.</p>
+<% } else { %>
+
+<section class="card">
+  <h2 class="subtitle">Take from the shelf</h2>
+  <ul class="contents">
+    <% shelf.forEach(function (s) { %>
+    <li>
+      <strong><%= s.needed %> ×</strong> <%= s.publication %>
+      <span class="muted"><%= s.language %></span>
+      <% if (s.font === 'large') { %><span class="tag">Large print</span><% } %>
+      <span class="contents__issue"><%= s.issueLabel %></span>
+      <% if (s.stock < s.needed) { %><span class="tag tag--bad">✕ Only <%= s.stock %> in stock</span><% } %>
+    </li>
+    <% }) %>
+  </ul>
+</section>
+
+<% if (toPack.length > 0) { %>
+<h2 class="section"><%= toPack.length %> bag<%= toPack.length === 1 ? '' : 's' %> to pack</h2>
+<% } %>
+<% toPack.forEach(function (h) { %>
+<section class="card job">
+  <div>
+    <h3 class="job__name"><a href="/households/<%= h.id %>"><%= h.name %></a></h3>
+    <%- include('partials/contents', { items: h.ready }) %>
+    <% h.short.forEach(function (i) { %>
+    <p class="job__note">
+      <span class="tag tag--bad">✕ Left out</span>
+      <%= i.publication %> <%= i.issueLabel %>: needs <%= i.quantity %>, <%= i.stock %> in stock
+    </p>
+    <% }) %>
+  </div>
+
+  <form method="POST" action="/households/<%= h.id %>/prepare" class="job__go">
+    <input type="hidden" name="_token" value="<%= token %>" />
+    <% h.ready.forEach(function (i) { %>
+    <input type="hidden" name="include" value="<%= i.issueId %>" />
+    <input type="hidden" name="qty-<%= i.issueId %>" value="<%= i.quantity %>" />
+    <% }) %>
+    <button class="button button--main button--big" type="submit" aria-label="Packed: <%= h.name %>">✓ Packed</button>
+    <a href="/households/<%= h.id %>/prepare" aria-label="Change the package for <%= h.name %>">Change…</a>
+  </form>
+</section>
+<% }) %>
+
+<% if (stuck.length > 0) { %>
+<section class="card">
+  <h2 class="subtitle">Waiting for copies</h2>
+  <p class="muted">There are not enough copies of what these households get next.</p>
+  <% stuck.forEach(function (h) { %>
+  <h3 class="job__name"><a href="/households/<%= h.id %>"><%= h.name %></a></h3>
+  <%- include('partials/contents', { items: h.short }) %>
+  <% }) %>
+</section>
+<% } %>
+
+<% } %>
 
 <%- include('partials/footer') %>

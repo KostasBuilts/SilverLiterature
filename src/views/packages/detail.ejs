@@ -69,6 +69,13 @@
 </div>
 <% } %>
 
+<% if (pkg.status === 'delivered') { %>
+<form method="POST" action="/packages/<%= pkg.id %>/reopen">
+  <input type="hidden" name="_token" value="<%= token %>" />
+  <button class="link-button" type="submit">Not delivered after all</button>
+</form>
+<% } %>
+
 <p><a href="/households/<%= pkg.household_id %>">Back to <%= pkg.householdName %></a></p>
 
 <%- include('../partials/footer') %>

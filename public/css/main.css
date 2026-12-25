@@ -66,6 +66,12 @@ body {
   background: var(--page);
 }
 
+.header__nav a[aria-current] {
+  font-weight: 700;
+  color: var(--blue);
+  background: #e8f1fc;
+}
+
 .header__out {
   display: flex;
   align-items: center;
@@ -433,7 +439,68 @@ body {
   border-color: #f0d9ab;
 }
 
-/* --- the picking screen --- */
+/* --- packing and delivering: one card per bag, one button per card --- */
+
+.section {
+  font-size: 1.125rem;
+  margin: 1.5rem 0 0.75rem;
+}
+
+.job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 0.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.job__name {
+  font-size: 1.125rem;
+  margin: 0 0 0.25rem;
+}
+
+.job__note {
+  margin: 0.25rem 0;
+}
+
+.job__go {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+/* The minor action under the big button still needs room to tap. */
+.job__go > a,
+.job__go .link-button {
+  display: block;
+  padding: 0.625rem 1rem;
+}
+
+.contents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.contents li {
+  padding: 0.125rem 0;
+}
+
+.contents__issue {
+  font-weight: 600;
+  margin-left: 0.25rem;
+}
+
+.done {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* --- choosing what goes in one package --- */
 
 .pick {
   background: var(--white);
@@ -511,6 +578,7 @@ body {
 
 .stock-group {
   margin-bottom: 1rem;
+  scroll-margin-top: 5rem; /* clear of the save button when jumped to */
 }
 
 .stock-group .subtitle a {
@@ -522,7 +590,7 @@ body {
 .stock-rows {
   display: grid;
   gap: 0.5rem 1.5rem;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
 
 .stock-row {
@@ -535,14 +603,33 @@ body {
 
 .stock-row__label {
   font-weight: 600;
+  flex: 1;
+}
+
+.stock-add {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.stock-add .input {
+  margin-bottom: 0;
+}
+
+.stock-add select.input {
+  width: auto;
 }
 
 .stock-row .input {
   margin-bottom: 0;
 }
 
-/* The save button follows you down a long page, so a count changed near the
-   bottom does not need a scroll back up to keep. */
+/* The one save button follows you down a long page. At the top on phones too:
+   there the keyboard covers the bottom while a count is being typed. */
 .stock-save {
   position: sticky;
   top: 0;
@@ -864,12 +951,23 @@ table {
     border-bottom: 1px solid var(--page);
   }
 
-  .stock-save {
-    /* Sticks to the bottom rather than the top on a phone, where the thumb is. */
-    top: auto;
-    bottom: 0;
-    padding: 0.75rem 0;
-    box-shadow: 0 -8px 12px -8px rgba(0, 0, 0, 0.18);
+  .job {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .job__go,
+  .job__go .button {
+    width: 100%;
+  }
+
+  .job__go form {
+    width: 100%;
+    text-align: center;
+  }
+
+  .job__go .link-button {
+    margin: 0 auto;
   }
 
   .stock-save .button {
